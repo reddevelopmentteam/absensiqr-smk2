@@ -150,38 +150,140 @@
                 x-data="{
                     preview: null,
                     fileName: null,
-                    fileSize: null,
+                    originalSize: 0,
+                    resultSize: null,
+                    resultFormat: null,
+                    compressed: false,
+                    compressing: false,
+                    uploading: false,
+                    progress: 0,
+                    error: null,
+                    dragging: false,
+                    dragDepth: 0,
                     existingImage: @entangle('selectedImagePath'),
 
                     formatSize(bytes) {
-                        if (!bytes) return '0 MB'
-
-                        const size = bytes / 1024 / 1024
-                        return size.toFixed(2) + ' MB'
+                        const value = Number(bytes) || 0
+                        if (value <= 0) return '0 KB'
+                        if (value < 1024 * 1024) return (value / 1024).toFixed(0) + ' KB'
+                        return (value / 1024 / 1024).toFixed(2) + ' MB'
                     },
 
-                    setPreview(event) {
-                        const file = event.target.files[0]
+                    async handleFile(event) {
+                        const file = event.target.files && event.target.files[0]
 
-                        if (!file) {
+                        await this.processFile(file)
+                    },
+
+                    async handleDrop(event) {
+                        this.dragging = false
+                        this.dragDepth = 0
+
+                        const files = event.dataTransfer ? event.dataTransfer.files : null
+                        const file = files && files.length ? files[0] : null
+
+                        await this.processFile(file)
+                    },
+
+                    async processFile(file) {
+                        if (!file) return
+
+                        const input = this.$refs.imageInput
+
+                        this.error = null
+                        this.progress = 0
+                        this.compressed = false
+                        this.resultSize = null
+                        this.resultFormat = null
+                        this.fileName = file.name
+                        this.originalSize = file.size
+                        this.revokePreview()
+                        this.preview = URL.createObjectURL(file)
+
+                        if (!window.MuridPhotoCompressor && window.loadMuridPhotoCompressor) {
+                            try {
+                                await window.loadMuridPhotoCompressor()
+                            } catch (loadError) {
+                                // ditangani di bawah
+                            }
+                        }
+
+                        if (!window.MuridPhotoCompressor) {
+                            this.error = 'Modul kompresi gambar gagal dimuat. Muat ulang halaman lalu coba lagi.'
+                            this.resetSelection(input)
                             return
                         }
 
-                        this.preview = URL.createObjectURL(file)
-                        this.fileName = file.name
-                        this.fileSize = this.formatSize(file.size)
+                        this.compressing = true
+
+                        try {
+                            const result = await window.MuridPhotoCompressor.prepare(file, (value) => {
+                                this.progress = Math.min(99, Math.round(value))
+                            })
+
+                            this.compressing = false
+                            this.compressed = result.compressed
+                            this.resultSize = result.finalSize
+                            this.resultFormat = result.formatLabel
+                            this.fileName = result.file.name
+                            this.revokePreview()
+                            this.preview = URL.createObjectURL(result.file)
+                            this.upload(result.file)
+                        } catch (err) {
+                            this.compressing = false
+                            this.error = err && err.message ? err.message : 'Kompresi gambar gagal.'
+                            this.resetSelection(input)
+                        }
+                    },
+
+                    upload(file) {
+                        this.uploading = true
+                        this.progress = 0
+
+                        $wire.upload('image', file,
+                            () => {
+                                this.uploading = false
+                                this.progress = 100
+                            },
+                            (message) => {
+                                this.uploading = false
+                                this.error = message || 'Upload foto gagal. Foto lama tetap dipertahankan.'
+                                this.resetSelection(this.$refs.imageInput)
+                            },
+                            (value) => {
+                                this.progress = Math.round(value)
+                            }
+                        )
+                    },
+
+                    revokePreview() {
+                        if (this.preview) URL.revokeObjectURL(this.preview)
+                    },
+
+                    resetSelection(input) {
+                        this.revokePreview()
+                        this.preview = null
+                        this.fileName = null
+                        this.originalSize = 0
+                        this.resultSize = null
+                        this.resultFormat = null
+                        this.compressed = false
+                        this.compressing = false
+                        this.uploading = false
+
+                        if (input) input.value = null
+                        $wire.set('image', null)
                     },
 
                     clearPreview() {
-                        this.preview = null
-                        this.fileName = null
-                        this.fileSize = null
-
-                        if (this.$refs.imageInput) {
-                            this.$refs.imageInput.value = null
-                        }
+                        this.error = null
+                        this.resetSelection(this.$refs.imageInput)
                     }
-                }">
+                }"
+                @dragenter.prevent="dragDepth++; dragging = true"
+                @dragover.prevent
+                @dragleave.prevent="dragDepth--; if (dragDepth <= 0) { dragDepth = 0; dragging = false }"
+                @drop.prevent="handleDrop($event)">
 
                 <label class="{{ $labelClass }}">
                     Gambar Murid
@@ -191,7 +293,8 @@
 
                     <!-- PREVIEW -->
                     <div
-                        class="flex items-center justify-center rounded-3xl border border-dashed border-blue-300 bg-blue-50 p-5">
+                        class="flex items-center justify-center rounded-3xl border-2 border-dashed p-5 transition"
+                        :class="dragging ? 'border-blue-main bg-blue-100 ring-4 ring-blue-main/20' : 'border-blue-300 bg-blue-50'">
 
                         <div
                             class="relative h-72 w-56 overflow-hidden rounded-[2rem] border border-white bg-white shadow-sm">
@@ -237,10 +340,28 @@
 
                             </div>
 
+                            <!-- drop overlay -->
+                            <div
+                                x-show="dragging"
+                                x-cloak
+                                class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-blue-main/90 p-4 text-center text-white">
+
+                                <iconify-icon icon="solar:gallery-download-bold" width="38" height="38"></iconify-icon>
+
+                                <p class="text-sm font-semibold">
+                                    Lepaskan foto di sini
+                                </p>
+
+                                <p class="text-xs text-blue-100">
+                                    Preview & kompresi otomatis
+                                </p>
+
+                            </div>
+
                             <!-- loading -->
                             <div
-                                wire:loading
-                                wire:target="image"
+                                x-show="compressing || uploading"
+                                x-cloak
                                 class="absolute inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm">
 
                                 <div class="flex flex-col items-center gap-2 text-blue-main">
@@ -251,7 +372,7 @@
                                         height="32">
                                     </iconify-icon>
 
-                                    <p class="text-xs font-semibold">
+                                    <p class="text-xs font-semibold" x-text="compressing ? 'Mengompres...' : 'Mengupload...'">
                                         Mengupload...
                                     </p>
 
@@ -274,8 +395,10 @@
                             </h4>
 
                             <p class="mt-1 text-sm leading-relaxed text-gray-500">
-                                Gunakan foto yang jelas dengan format JPG, PNG, atau WEBP.
-                                Disarankan foto portrait agar tampilan lebih rapi.
+                                Klik untuk memilih gambar, atau tarik &amp; lepas (drag &amp; drop) foto
+                                ke area preview di samping. Gunakan foto yang jelas dengan format JPG, PNG,
+                                atau WEBP. Foto lebih dari 2 MB akan dikompres otomatis menjadi WEBP
+                                (maksimal 2 MB) langsung di browser.
                             </p>
 
                         </div>
@@ -290,15 +413,14 @@
                                 class="transition group-hover:-translate-y-0.5">
                             </iconify-icon>
 
-                            Pilih Gambar Murid
+                            Pilih / Tarik Gambar Murid
 
                             <input
                                 x-ref="imageInput"
                                 type="file"
-                                wire:model="image"
                                 accept="image/*"
                                 class="hidden"
-                                @change="setPreview($event)">
+                                @change="handleFile($event)">
 
                         </label>
 
@@ -334,7 +456,7 @@
                                         </p>
 
                                         <p
-                                            x-text="fileSize"
+                                            x-text="'Ukuran asli: ' + formatSize(originalSize)"
                                             class="mt-0.5 text-xs text-gray-400">
                                         </p>
                                     </div>
@@ -356,7 +478,60 @@
 
                             </div>
 
+                            <!-- STATUS KOMPRESI -->
+                            <dl
+                                x-show="resultSize !== null"
+                                x-transition
+                                class="mt-3 grid grid-cols-2 gap-y-1.5 border-t border-gray-100 pt-3 text-xs">
+
+                                <dt class="text-gray-400">Status kompresi</dt>
+                                <dd
+                                    class="text-right font-semibold"
+                                    :class="compressed ? 'text-emerald-600' : 'text-gray-600'"
+                                    x-text="compressed ? 'Dikompres otomatis' : 'Tanpa kompresi'">
+                                </dd>
+
+                                <dt class="text-gray-400">Ukuran hasil</dt>
+                                <dd
+                                    class="text-right font-semibold text-gray-700"
+                                    x-text="formatSize(resultSize)">
+                                </dd>
+
+                                <dt class="text-gray-400">Format hasil</dt>
+                                <dd
+                                    class="text-right font-semibold text-gray-700"
+                                    x-text="resultFormat">
+                                </dd>
+
+                            </dl>
+
+                            <!-- PROGRESS -->
+                            <div
+                                x-show="compressing || uploading"
+                                x-cloak
+                                class="mt-3">
+
+                                <div class="flex items-center justify-between text-xs text-gray-500">
+                                    <span x-text="compressing ? 'Mengompres gambar...' : 'Mengunggah gambar...'"></span>
+                                    <span x-text="progress + '%'"></span>
+                                </div>
+
+                                <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-gray-200">
+                                    <div
+                                        class="h-full rounded-full bg-blue-main transition-all"
+                                        :style="'width: ' + progress + '%'">
+                                    </div>
+                                </div>
+
+                            </div>
+
                         </div>
+
+                        <p
+                            x-show="error"
+                            x-text="error"
+                            class="mt-3 text-sm text-rose-500">
+                        </p>
 
                         @error('image')
                             <p class="{{ $errorClass }}">

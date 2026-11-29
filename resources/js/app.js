@@ -1,6 +1,17 @@
 // import "./bootstrap";
 import "./toastFlash";
 import { watchCameraSchedule } from "./camera-schedule.js";
+
+// Kompresi foto murid hanya dimuat di halaman tambah/edit foto murid.
+let muridPhotoCompressorPromise = null;
+const isMuridPhotoPage = () => window.location.pathname.includes('/manajemen/murid');
+window.loadMuridPhotoCompressor = () => {
+    if (!isMuridPhotoPage()) return Promise.resolve();
+    muridPhotoCompressorPromise ??= import('./murid-photo-compressor.js');
+    return muridPhotoCompressorPromise;
+};
+if (isMuridPhotoPage()) window.loadMuridPhotoCompressor();
+document.addEventListener('livewire:navigated', () => window.loadMuridPhotoCompressor());
 window.watchCameraSchedule = watchCameraSchedule;
 window.startFaceRecognition = (...args) =>
     import("./face-recognition.js").then(({ startFaceRecognition }) => startFaceRecognition(...args));

@@ -119,14 +119,33 @@ class Create extends Component
         $murid->loadMissing(['rombel.tingkat', 'rombel.jurusan', 'rombel.indeks']);
 
         $path = $this->muridPhotoPath($murid);
-        $path = $this->image->storeAs(dirname($path), basename($path), 'public');
-        $imageUrl = Storage::url($path);
+        $storedPath = $this->image->storeAs(dirname($path), basename($path), 'public');
 
-        $this->deleteOldImage($murid->image_path);
+        if (!$storedPath) {
+            ToastMagic::error('Gagal menyimpan foto murid.');
+            return;
+        }
 
-        $murid->update([
-            'image_path' => $imageUrl,
-        ]);
+        $imageUrl = Storage::url($storedPath);
+        $oldImagePath = $murid->image_path;
+
+        try {
+            $murid->update([
+                'image_path' => $imageUrl,
+            ]);
+        } catch (\Throwable $error) {
+            // Jangan tinggalkan file orphan bila penyimpanan data gagal.
+            Storage::disk('public')->delete($storedPath);
+            report($error);
+
+            ToastMagic::error('Gagal menyimpan foto murid. Foto lama tetap dipertahankan.');
+            return;
+        }
+
+        // Hapus foto lama hanya setelah update database berhasil.
+        if ($oldImagePath !== $imageUrl) {
+            $this->deleteOldImage($oldImagePath);
+        }
 
         $this->selectedImagePath = $imageUrl;
         $this->reset('image');
