@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Livewire\Auth\Login;
+use App\Livewire\Murid\Beranda;
+use App\Livewire\Murid\Kalender;
+use App\Livewire\Murid\Profil;
 use App\Livewire\Murid\Riwayat;
 use App\Models\Guru\Guru;
 use App\Models\Murid\AbsenMurid;
@@ -62,13 +65,15 @@ class AkunMuridTest extends TestCase
     {
         $murid = $this->murid();
 
-        $this->masuk('1001', '20090117')->assertHasNoErrors()->assertRedirect(route('murid.riwayat'));
+        $this->masuk('1001', '20090117')->assertHasNoErrors()->assertRedirect(route('murid.beranda'));
 
         $this->assertSame($murid->id, auth('murid')->user()->murid_id);
         $this->assertGuest('web');
         $this->assertNotNull($murid->akun()->first()->login_terakhir_at);
-        $this->get('/murid/riwayat')->assertOk()->assertSee('Murid 1001');
-        $this->get('/')->assertRedirect(route('murid.riwayat'));
+        foreach (['beranda', 'kalender', 'riwayat', 'profil'] as $halaman) {
+            $this->get("/murid/{$halaman}")->assertOk()->assertSee('Murid 1001');
+        }
+        $this->get('/')->assertRedirect(route('murid.beranda'));
 
         // Sesi murid tidak boleh membuka halaman staf.
         auth()->shouldUse('web');
@@ -105,10 +110,19 @@ class AkunMuridTest extends TestCase
         $this->assertGuest('murid');
     }
 
-    public function test_tamu_dan_staf_tidak_bisa_membuka_riwayat_murid(): void
+    public function test_tamu_dan_staf_tidak_bisa_membuka_halaman_murid(): void
     {
-        $this->get('/murid/riwayat')->assertRedirect(route('login-page'));
-        $this->actingAs($this->staf(1, 'Super Admin'))->get('/murid/riwayat')->assertRedirect(route('login-page'));
+        $halaman = ['beranda', 'kalender', 'riwayat', 'profil'];
+
+        foreach ($halaman as $nama) {
+            $this->get("/murid/{$nama}")->assertRedirect(route('login-page'));
+        }
+
+        $this->actingAs($this->staf(1, 'Super Admin'));
+
+        foreach ($halaman as $nama) {
+            $this->get("/murid/{$nama}")->assertRedirect(route('login-page'));
+        }
     }
 
     public function test_riwayat_hanya_menampilkan_absensi_sendiri_per_bulan(): void
@@ -157,18 +171,151 @@ class AkunMuridTest extends TestCase
 
         Livewire::test(Riwayat::class)
             ->assertViewHas('persen', 75)
-            ->assertViewHas('semester', fn ($s) => array_column($s, 'nilai') === ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']
-                && array_column($s, 'total') === [1, 0, 0, 0, 0, 4])
             ->assertViewHas('jamDatang', fn ($j) => $j['rataRata'] === '07:00'
                 && array_column($j['titik'], 'jam') === ['06:50', '07:30', '06:40'])
-            // Semester genap, bulan tanpa jam datang.
+            // Bulan tanpa jam datang.
             ->set('bulan', '2026-06')
             ->assertViewHas('persen', 0)
             ->assertViewHas('jamDatang', null)
-            ->assertViewHas('semester', fn ($s) => $s[0]['nilai'] === '2026-01' && $s[5]['total'] === 1)
             ->set('bulan', '2026-05')
             ->assertViewHas('persen', null)
             ->assertSee('Belum ada catatan absensi di Mei 2026.');
+
+        Livewire::test(Beranda::class)
+            ->assertViewHas('persen', 75)
+            ->assertViewHas('hariIni', fn ($absen) => $absen->status === 'Masuk')
+            ->assertViewHas('terakhir', fn ($absen) => $absen->count() === 5)
+            ->assertViewHas('semester', fn ($s) => array_column($s, 'nilai') === ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']
+                && array_column($s, 'total') === [1, 0, 0, 0, 0, 4]);
+
+        // Semester genap, tanpa catatan hari ini.
+        $this->travelTo('2026-06-29 08:00:00');
+        Livewire::test(Beranda::class)
+            ->assertViewHas('hariIni', null)
+            ->assertViewHas('semester', fn ($s) => $s[0]['nilai'] === '2026-01' && $s[5]['total'] === 1);
+    }
+
+    public function test_riwayat_membandingkan_bulan_lalu_dan_menghitung_per_pekan(): void
+    {
+        $this->travelTo('2026-04-20 08:00:00');
+        $murid = $this->murid();
+        $lain = $this->murid('1002');
+        foreach ([
+            '2026-01-05' => 'Hadir',
+            '2026-02-07' => 'Hadir', '2026-02-08' => 'Terlambat', '2026-02-14' => 'Masuk', '2026-02-28' => 'Sakit',
+            '2026-03-31' => 'Alpa',
+        ] as $tanggal => $status) {
+            AbsenMurid::create(['murid_id' => $murid->id, 'tanggal' => $tanggal, 'status' => $status]);
+        }
+        AbsenMurid::create(['murid_id' => $lain->id, 'tanggal' => '2026-02-15', 'status' => 'Alpa']);
+        AbsenMurid::create(['murid_id' => $lain->id, 'tanggal' => '2025-12-15', 'status' => 'Alpa']);
+        $this->masuk('1001', '20090117');
+
+        $kartu = fn (string $bulan, string $kunci) => fn (array $semua) => collect($semua)->firstWhere('nilai', $bulan)[$kunci];
+        $isi = fn (string $bulan, string $kunci, mixed $harapan) => fn (array $semua) => $kartu($bulan, $kunci)($semua) === $harapan;
+        $bulan = fn (string ...$harapan) => fn (array $semua) => array_column($semua, 'nilai') === $harapan;
+
+        Livewire::test(Riwayat::class)
+            // Tahun 2025 hanya milik murid lain.
+            ->assertViewHas('tahunPertama', 2026)
+            ->assertSee(['Pilih bulan', 'September'])
+            ->assertDontSee(['Bulan sebelumnya', 'Bulan berikutnya'])
+            // Korsel: dari awal tahun catatan pertama sampai bulan ini.
+            ->assertViewHas('kartuBulan', $bulan('2026-01', '2026-02', '2026-03', '2026-04'))
+            ->set('bulan', '2026-02')
+            ->assertViewHas('persen', 75)
+            ->assertViewHas('kartuBulan', $isi('2026-02', 'persen', 75))
+            ->assertViewHas('kartuBulan', $isi('2026-02', 'persenLalu', 100))
+            ->assertSee(['Kehadiran Februari 2026', '-25%', 'dibanding Januari (100%)'])
+            ->assertViewHas('kartuBulan', $isi('2026-02', 'pekan', [
+                ['label' => '1-7', 'datang' => 1, 'tidak' => 0],
+                ['label' => '8-14', 'datang' => 2, 'tidak' => 0],
+                ['label' => '15-21', 'datang' => 0, 'tidak' => 0],
+                ['label' => '22-28', 'datang' => 0, 'tidak' => 1],
+            ]))
+            ->assertViewHas('kartuBulan', fn ($k) => $kartu('2026-03', 'pekan')($k)[4] === ['label' => '29-31', 'datang' => 0, 'tidak' => 1])
+            // Bulan lalu atau bulan ini tanpa catatan: tidak ada yang dibandingkan.
+            ->assertViewHas('kartuBulan', $isi('2026-01', 'persenLalu', null))
+            ->assertViewHas('kartuBulan', $isi('2026-04', 'persen', null))
+            ->assertDontSee(['dibanding Desember', 'dibanding Maret'])
+            // Bulan dari alamat halaman bisa lebih lama daripada pilihan di popup.
+            ->set('bulan', '2025-11')
+            ->assertViewHas('kartuBulan', $bulan('2025-08', '2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02'));
+
+        $this->travelTo('2026-12-16 08:00:00');
+        Livewire::test(Riwayat::class)
+            ->set('bulan', '2026-06')
+            ->assertViewHas('kartuBulan', $bulan('2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'));
+
+        // Catatan pertama murid lain di Desember 2025: bulan sebelumnya tetap ada setelah ditinggalkan.
+        $this->masuk('1002', '20090117');
+        Livewire::test(Riwayat::class)
+            ->set('bulan', '2025-11')
+            ->set('bulan', '2025-12')
+            ->assertViewHas('kartuBulan', $bulan('2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03'));
+    }
+
+    public function test_beranda_dan_kalender_hanya_menampilkan_absensi_sendiri(): void
+    {
+        $this->travelTo('2026-12-16 08:00:00');
+        $murid = $this->murid();
+        $lain = $this->murid('1002');
+        AbsenMurid::create(['murid_id' => $murid->id, 'tanggal' => '2026-12-02', 'status' => 'Izin', 'keterangan' => 'punya-sendiri']);
+        AbsenMurid::create(['murid_id' => $lain->id, 'tanggal' => '2026-12-03', 'status' => 'Sakit', 'keterangan' => 'punya-orang-lain']);
+        $this->masuk('1001', '20090117');
+
+        Livewire::test(Beranda::class)->assertSee('punya-sendiri')->assertDontSee('punya-orang-lain');
+        Livewire::test(Kalender::class)
+            ->assertViewHas('perTanggal', fn ($hari) => $hari->keys()->all() === [2])
+            ->call('bulanSebelumnya')
+            ->assertSee('November 2026')
+            ->assertViewHas('perTanggal', fn ($hari) => $hari->isEmpty());
+    }
+
+    public function test_murid_mengganti_password_sendiri(): void
+    {
+        $this->murid();
+        $service = app(AkunMuridService::class);
+        $this->masuk('1001', '20090117');
+        $isi = fn (string $lama, string $baru, ?string $ulang = null) => Livewire::test(Profil::class)
+            ->set('passwordLama', $lama)->set('passwordBaru', $baru)->set('passwordBaru_confirmation', $ulang ?? $baru)
+            ->call('gantiPassword');
+
+        $isi('20090117', 'pendek')->assertHasErrors('passwordBaru');
+        $isi('20090117', 'rahasia-baru', 'lain-sendiri')->assertHasErrors('passwordBaru');
+        $isi('20090117', '20090117')->assertHasErrors('passwordBaru');
+        $isi('salah', 'rahasia-baru')->assertHasErrors('passwordLama');
+        $this->assertNotNull($service->cekKredensial('1001', '20090117'));
+
+        $sidikLama = session('akun_murid.sidik_password');
+        $isi('20090117', 'rahasia-baru')->assertHasNoErrors()->assertSet('passwordLama', '');
+        $this->assertNull($service->cekKredensial('1001', '20090117'));
+        $this->assertNotNull($service->cekKredensial('1001', 'rahasia-baru'));
+
+        // Perangkat ini tetap masuk.
+        auth()->forgetGuards();
+        $this->get('/murid/profil')->assertOk();
+
+        // Perangkat lain masih memegang sidik password lama.
+        auth()->forgetGuards();
+        $this->withSession(['akun_murid.sidik_password' => $sidikLama])
+            ->get('/murid/profil')->assertRedirect(route('login-page'));
+    }
+
+    public function test_percobaan_password_lama_dibatasi(): void
+    {
+        $this->murid();
+        $this->masuk('1001', '20090117');
+        $halaman = Livewire::test(Profil::class)
+            ->set('passwordBaru', 'rahasia-baru')->set('passwordBaru_confirmation', 'rahasia-baru')
+            ->set('passwordLama', 'salah');
+
+        foreach (range(1, 5) as $i) {
+            $halaman->call('gantiPassword');
+        }
+
+        $halaman->set('passwordLama', '20090117')->call('gantiPassword')->assertSee('Terlalu banyak percobaan.');
+        $this->assertNotNull(app(AkunMuridService::class)->cekKredensial('1001', '20090117'));
     }
 
     public function test_sesi_murid_berakhir_saat_akun_dinonaktifkan_atau_password_diganti(): void
@@ -198,7 +345,7 @@ class AkunMuridTest extends TestCase
         $this->actingAs($this->staf(1, 'Super Admin'));
         $this->masuk('1001', '20090117');
 
-        Livewire::test(Riwayat::class)->call('logout')->assertRedirect(route('login-page'));
+        $this->post(route('murid.keluar'))->assertRedirect(route('login-page'));
 
         $this->assertGuest('murid');
         $this->assertAuthenticated('web');

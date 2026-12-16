@@ -2,8 +2,12 @@
 
 use App\Http\Middleware\PastikanAkunMuridAktif;
 use App\Livewire\Auth\Login;
+use App\Livewire\Murid\Beranda as BerandaMurid;
+use App\Livewire\Murid\Kalender as KalenderMurid;
+use App\Livewire\Murid\Profil as ProfilMurid;
 use App\Livewire\Murid\Riwayat as RiwayatMurid;
 use App\Models\Setting;
+use App\Services\Murid\AkunMuridService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -13,13 +17,22 @@ Route::middleware('guest:web,murid')->group(function () {
     Route::get('/', Login::class)->name('login-page');
 });
 
-// Halaman murid: riwayat absensinya sendiri.
+// Halaman murid: hanya data milik murid yang login.
 Route::prefix('murid')->name('murid.')->group(function () {
-    Route::redirect('/', '/murid/riwayat');
+    Route::redirect('/', '/murid/beranda');
     Route::redirect('/login', '/');
-    Route::get('/riwayat', RiwayatMurid::class)
-        ->middleware(['auth:murid', PastikanAkunMuridAktif::class])
-        ->name('riwayat');
+
+    Route::middleware(['auth:murid', PastikanAkunMuridAktif::class])->group(function () {
+        Route::get('/beranda', BerandaMurid::class)->name('beranda');
+        Route::get('/kalender', KalenderMurid::class)->name('kalender');
+        Route::get('/riwayat', RiwayatMurid::class)->name('riwayat');
+        Route::get('/profil', ProfilMurid::class)->name('profil');
+        Route::post('/keluar', function (AkunMuridService $akunMurid) {
+            $akunMurid->logout();
+
+            return to_route('login-page');
+        })->name('keluar');
+    });
 });
 
 // Endpoint ini hanya tersedia untuk sesi login dan hanya mengirim UUID pada header.

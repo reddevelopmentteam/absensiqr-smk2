@@ -74,6 +74,18 @@ class AkunMuridService
         $this->akunUntuk($murid)->update(['password' => $password]);
     }
 
+    /** Diganti murid sendiri: perangkat ini tetap masuk, perangkat lain harus login ulang. */
+    public function gantiPasswordSendiri(Murid $murid, string $password): void
+    {
+        $this->gantiPassword($murid, $password);
+
+        $akun = $this->akunUntuk($murid);
+        Auth::guard('murid')->setUser($akun);
+        // Bukan regenerate(): token CSRF halaman yang sedang terbuka harus tetap berlaku.
+        session()->migrate(true);
+        session()->put(self::SESSION_KEY, $akun->sidikPassword());
+    }
+
     public function aturStatus(Murid $murid, bool $aktif): void
     {
         $this->akunUntuk($murid)->update(['is_active' => $aktif]);

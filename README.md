@@ -183,7 +183,8 @@ middleware `access:<permission>`.
 yang cocok sebagai akun guru (keduanya guard `web`), selain itu sebagai NIPD murid
 (guard `murid`, tabel `akun_murid`). Akun guru dibuat saat dijadikan wali kelas atau
 lewat Manajemen → User; password awalnya juga tanggal lahir. Murid
-diarahkan ke `/murid/riwayat`. Password bawaan murid = tanggal lahir `yyyymmdd`;
+diarahkan ke `/murid/beranda` (halaman lain: `/murid/kalender`, `/murid/riwayat`, `/murid/profil`;
+menunya di `App\Support\MenuMurid`). Murid bisa mengganti password sendiri di Profil. Password bawaan murid = tanggal lahir `yyyymmdd`;
 `akun_murid.password` bernilai NULL selama password bawaan masih dipakai. Akun dikelola di Manajemen → Akun Murid.
 Akun yang dihapus di sana hanya ditandai `deleted_at`, supaya murid tidak otomatis bisa login lagi.
 

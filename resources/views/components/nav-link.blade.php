@@ -107,7 +107,8 @@
 
     ];
 
-    $iconName = $icons[$icon] ?? null;
+    // Boleh juga langsung berupa array ['active' => ..., 'inactive' => ...].
+    $iconName = is_array($icon) ? $icon : $icons[$icon] ?? null;
 @endphp
 
 <li>

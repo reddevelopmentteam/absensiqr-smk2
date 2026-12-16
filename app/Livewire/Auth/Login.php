@@ -124,7 +124,7 @@ class Login extends Component
         $this->hapusCatatan($batas);
         $akunMurid->login($murid);
 
-        $this->redirectRoute('murid.riwayat');
+        $this->redirectRoute('murid.beranda');
     }
 
     /** @param array<string, array{0: int, 1: int}> $batas kunci => [maksimal percobaan, durasi detik] */

@@ -28,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             RefreshRememberCookie::class,
         ]);
         $middleware->redirectGuestsTo(fn () => route('login-page'));
-        $middleware->redirectUsersTo(fn () => route(Auth::guard('web')->check() ? 'home' : 'murid.riwayat'));
+        $middleware->redirectUsersTo(fn () => route(Auth::guard('web')->check() ? 'home' : 'murid.beranda'));
         $middleware->alias([
             'access' => AccessMiddleware::class,
             'super-admin' => SuperAdminMiddleware::class,

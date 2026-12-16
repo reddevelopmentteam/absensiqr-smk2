@@ -1,6 +1,9 @@
 // import "./bootstrap";
 import "./toastFlash";
 import { watchCameraSchedule } from "./camera-schedule.js";
+import korselBulan from "./korsel-bulan.js";
+
+window.korselBulan = korselBulan;
 
 // Kompresi foto murid hanya dimuat di halaman tambah/edit foto murid.
 let muridPhotoCompressorPromise = null;
