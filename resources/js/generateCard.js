@@ -478,6 +478,14 @@ const releaseRenderedCanvas = (canvas) => {
     renderedCanvasRegistry.delete(canvas);
 };
 
+/**
+ * Nama unik untuk setiap gambar di PDF. Tanpa ini jsPDF menebak dari hash
+ * separuh pertama datanya saja, sehingga kartu yang hanya berbeda di QR bagian
+ * bawah dianggap sama dan tercetak dengan QR murid lain.
+ */
+let pdfImageCount = 0;
+const nextPdfImageAlias = () => `kartu-${pdfImageCount += 1}`;
+
 const createPdfDocument = () => new jsPDF({
     format: CONFIG.PDF.format,
     orientation: CONFIG.PDF.orientation,
@@ -583,7 +591,7 @@ const addCardToPdf = async ({ pdf, canvas, orientation = "horizontal", position 
         position.y,
         size.width,
         size.height,
-        undefined,
+        nextPdfImageAlias(),
         CONFIG.PDF.compression
     );
 
@@ -1057,10 +1065,13 @@ class TemplateLoader {
         return Boolean(session.refs.qrImage);
     }
 
-    async renderBackCanvas({ orientation = "horizontal", model = "standar", murid = null, qrSvg = "" } = {}) {
+    async renderBackCanvas({ orientation = "horizontal", model = "standar", murid = null } = {}) {
         const backKey = backKeyOf(orientation);
         const session = await this.getSession(backKey, { model });
-        const backQrSvg = session.refs.qrImage ? (qrSvg || await getQrSvg(murid)) : "";
+        const backQrSvg = session.refs.qrImage ? await getQrSvg(murid?.url_cek) : "";
+
+        if (session.refs.qrImage && !backQrSvg) throw new Error("Student check URL (url_cek) is missing.");
+
         const cacheKey = JSON.stringify({ back: backKey, model, qrSvg: backQrSvg });
 
         if (canvasCache.has(cacheKey)) return canvasCache.get(cacheKey);
@@ -1168,7 +1179,7 @@ class PdfManager {
         return position;
     }
 
-    async addCard({ key = "default", canvas, orientation = "horizontal", murid = null, qrSvg = "" }) {
+    async addCard({ key = "default", canvas, orientation = "horizontal", murid = null }) {
         const normalizedOrientation = normalizeOrientation(orientation);
         const entry = this.resolveEntry(key, normalizedOrientation);
 
@@ -1185,7 +1196,7 @@ class PdfManager {
             entry.frontPages.push({ orientation: normalizedOrientation, grid: entry.grid, slots: [] });
         }
 
-        entry.frontPages.at(-1).slots.push({ position, murid, qrSvg });
+        entry.frontPages.at(-1).slots.push({ position, murid });
 
         await addCardToPdf({
             pdf: entry.pdf,
@@ -1208,6 +1219,8 @@ class PdfManager {
 
         entry.pdf.addPage();
 
+        const aliases = images.map(nextPdfImageAlias);
+
         slots.forEach(({ position }, index) => {
             const { x, y } = mirrorPosition(position, grid);
 
@@ -1218,7 +1231,7 @@ class PdfManager {
                 y,
                 grid.card.width,
                 grid.card.height,
-                undefined,
+                images.length === 1 ? aliases[0] : aliases[index],
                 CONFIG.PDF.compression
             );
         });
@@ -1294,36 +1307,35 @@ const downloadPdfBytes = (fileName, bytes) => {
     URL.revokeObjectURL(url);
 };
 
-const getQrSvg = async (murid) => {
-    if (!murid?.uuid) return "";
+/** QR depan berisi UUID (kunci absen), QR belakang berisi url_cek (halaman cek status murid). */
+const getQrSvg = async (text) => {
+    if (!text) return "";
     if (typeof window.generateQRSVG !== "function") return "";
 
-    const { uuid } = murid;
-
-    if (qrSvgCache.has(uuid)) {
-        return qrSvgCache.get(uuid);
+    if (qrSvgCache.has(text)) {
+        return qrSvgCache.get(text);
     }
 
-    if (qrSvgRequestCache.has(uuid)) {
-        return qrSvgRequestCache.get(uuid);
+    if (qrSvgRequestCache.has(text)) {
+        return qrSvgRequestCache.get(text);
     }
 
-    const request = Promise.resolve(window.generateQRSVG(uuid))
+    const request = Promise.resolve(window.generateQRSVG(text))
         .then((svg) => {
             const normalized = typeof svg === "string" ? svg : "";
 
             if (normalized) {
-                qrSvgCache.set(uuid, normalized);
+                qrSvgCache.set(text, normalized);
                 cacheLimit(qrSvgCache, 128);
             }
 
             return normalized;
         })
         .finally(() => {
-            qrSvgRequestCache.delete(uuid);
+            qrSvgRequestCache.delete(text);
         });
 
-    qrSvgRequestCache.set(uuid, request);
+    qrSvgRequestCache.set(text, request);
 
     return request;
 };
@@ -1355,13 +1367,12 @@ const appendBackPagesBestEffort = async (manager, { key, model = "standar" }) =>
             const sources = hasQr ? page.slots : page.slots.slice(0, 1);
             const images = [];
 
-            for (const { murid, qrSvg } of sources) {
+            for (const { murid } of sources) {
                 // eslint-disable-next-line no-await-in-loop -- satu iframe template dipakai bergantian
                 const canvas = await templateLoader.renderBackCanvas({
                     orientation: page.orientation,
                     model,
-                    murid,
-                    qrSvg
+                    murid
                 });
 
                 // eslint-disable-next-line no-await-in-loop
@@ -1379,7 +1390,7 @@ const appendBackPagesBestEffort = async (manager, { key, model = "standar" }) =>
     }
 };
 
-const createSingleCardPdfBytes = async ({ canvas, orientation = "horizontal", model = "standar", murid = null, qrSvg = "" }) => {
+const createSingleCardPdfBytes = async ({ canvas, orientation = "horizontal", model = "standar", murid = null }) => {
     const normalizedOrientation = normalizeOrientation(orientation);
     const manager = new PdfManager();
 
@@ -1387,8 +1398,7 @@ const createSingleCardPdfBytes = async ({ canvas, orientation = "horizontal", mo
         key: "single",
         canvas,
         orientation: normalizedOrientation,
-        murid,
-        qrSvg
+        murid
     });
 
     await appendBackPagesBestEffort(manager, { key: "single", model });
@@ -1399,7 +1409,7 @@ const downloadSingleCardPdf = async ({ murid, orientation = "horizontal", model 
     if (!murid) throw new Error("Student data is required to generate a PDF.");
 
     const normalizedOrientation = normalizeOrientation(orientation);
-    const qrSvg = await getQrSvg(murid);
+    const qrSvg = await getQrSvg(murid?.uuid);
     const canvas = await renderStudentCanvas({
         murid,
         qrSvg,
@@ -1410,8 +1420,7 @@ const downloadSingleCardPdf = async ({ murid, orientation = "horizontal", model 
         canvas,
         orientation: normalizedOrientation,
         model,
-        murid,
-        qrSvg
+        murid
     });
 
     if (!pdfBytes) throw new Error("Unable to generate student card PDF.");
@@ -1423,7 +1432,7 @@ const downloadGeneratedStudentCardPdf = async ({ murid, orientation = "horizonta
     if (!murid) throw new Error("Student data is required to generate a PDF.");
 
     const normalizedOrientation = normalizeOrientation(orientation);
-    const qrSvg = await getQrSvg(murid);
+    const qrSvg = await getQrSvg(murid?.uuid);
     const canvas = await renderStudentCanvas({
         murid,
         qrSvg,
@@ -1436,8 +1445,7 @@ const downloadGeneratedStudentCardPdf = async ({ murid, orientation = "horizonta
         key: murid?.rombel?.nama_lengkap ?? "Kelas",
         canvas,
         orientation: normalizedOrientation,
-        murid,
-        qrSvg
+        murid
     });
     await appendBackPagesBestEffort(manager, {
         key: murid?.rombel?.nama_lengkap ?? "Kelas",
@@ -1498,7 +1506,7 @@ const generateStudentCardsBatch = async ({
         prefetchPhoto(students[index + 2]);
 
         // eslint-disable-next-line no-await-in-loop -- batch must stay sequential; rendering is single-threaded main-thread work
-        const qrSvg = await getQrSvg(murid);
+        const qrSvg = await getQrSvg(murid?.uuid);
         const canvas = await renderTemplateCanvas({
             orientation: normalizedOrientation,
             murid,
@@ -1511,8 +1519,7 @@ const generateStudentCardsBatch = async ({
             key: groupKeyFor(murid),
             canvas,
             orientation: normalizedOrientation,
-            murid,
-            qrSvg
+            murid
         });
 
         onProgress?.({ index, total: students.length, murid });
@@ -1595,18 +1602,16 @@ window.resetStudentCardPdf = () => {
  * @param {HTMLCanvasElement} options.canvas
  * @param {"horizontal"|"vertical"} [options.orientation]
  * @param {Object} [options.murid] Pemilik kartu, untuk QR di sisi belakang.
- * @param {string} [options.qrSvg]
  * @returns {Promise<void>}
  */
-window.addStudentCardToPdf = async ({ className, canvas, orientation = "horizontal", murid = null, qrSvg = "" } = {}) => {
+window.addStudentCardToPdf = async ({ className, canvas, orientation = "horizontal", murid = null } = {}) => {
     if (!className || !canvas) return;
 
     await pdfManager.addCard({
         key: className,
         canvas,
         orientation,
-        murid,
-        qrSvg
+        murid
     });
 };
 

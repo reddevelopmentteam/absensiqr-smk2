@@ -18,11 +18,13 @@ class Kalender extends Component
     public function render(RiwayatAbsenService $riwayat)
     {
         $awal = $this->awalBulan();
+        $murid = $this->murid();
 
         return view('livewire.murid.kalender', [
             ...$this->dataBulan($awal),
+            'tahunPertama' => $riwayat->bulanPertama($murid)->year,
             // Yang terbaru didahulukan bila ada dua catatan di tanggal yang sama.
-            'perTanggal' => $riwayat->sebulan($this->murid(), $awal)
+            'perTanggal' => $riwayat->sebulan($murid, $awal)
                 ->unique(fn (AbsenMurid $absen): int => $absen->tanggal->day)
                 ->keyBy(fn (AbsenMurid $absen): int => $absen->tanggal->day),
         ]);

@@ -73,6 +73,12 @@ class AttendanceProcessingService
             return null;
         }
 
+        if (preg_match('#^https?://.+/cek/\w+$#i', trim($muridUuid))) {
+            $this->rejectScan('Ini QR cek status. Balik kartu dan scan QR di bagian depan.');
+
+            return null;
+        }
+
         $muridUuid = $this->parseMuridUuid($muridUuid);
         $murid = $this->findMurid($muridUuid);
 

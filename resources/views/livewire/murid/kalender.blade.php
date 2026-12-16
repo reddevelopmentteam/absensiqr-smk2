@@ -14,7 +14,10 @@
     $fokus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-deep-solid';
 @endphp
 <div class="space-y-4 sm:space-y-5">
-    <x-murid.pilih-bulan :label="$labelBulan" :bisa-maju="$bisaMaju" />
+    <!-- Di HP: latar biru yang menyatu dengan bar atas -->
+    <div class="max-md:-mx-4 max-md:-mt-4 max-md:rounded-b-[2rem] max-md:bg-gradient-to-b max-md:from-blue-deep max-md:to-blue-deep-solid max-md:px-4 max-md:pb-5 max-md:pt-1">
+        <x-murid.popup-bulan :label="$labelBulan" :$awal :$tahunPertama />
+    </div>
 
     <div wire:key="kalender-{{ $awal->format('Y-m') }}" wire:loading.delay.class="opacity-60"
         class="grid items-start gap-4 transition-opacity sm:gap-5 lg:grid-cols-12"

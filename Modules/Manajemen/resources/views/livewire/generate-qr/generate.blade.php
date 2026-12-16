@@ -794,8 +794,7 @@
                                 className,
                                 canvas: cardCanvas,
                                 orientation: event.orientation ?? 'horizontal',
-                                murid,
-                                qrSvg: svgString
+                                murid
                             });
                             releaseCanvas(cardCanvas);
                         }

@@ -144,9 +144,9 @@ class AkunMuridTest extends TestCase
             ->assertSee(['awal-desember', 'belum-pulang', 'Desember 2026'])
             ->assertDontSee(['akhir-november', 'punya-orang-lain'])
             ->assertViewHas('ringkasan', fn ($r) => $r[0]['label'] === 'Hadir' && $r[0]['total'] === 2)
-            ->call('bulanBerikutnya')
+            ->set('bulan', '2027-01')
             ->assertSee('Desember 2026')
-            ->call('bulanSebelumnya')
+            ->set('bulan', '2026-11')
             ->assertSee('akhir-november')
             ->assertDontSee('awal-desember')
             ->set('bulan', 'ngawur')
@@ -267,7 +267,10 @@ class AkunMuridTest extends TestCase
         Livewire::test(Beranda::class)->assertSee('punya-sendiri')->assertDontSee('punya-orang-lain');
         Livewire::test(Kalender::class)
             ->assertViewHas('perTanggal', fn ($hari) => $hari->keys()->all() === [2])
-            ->call('bulanSebelumnya')
+            ->assertViewHas('tahunPertama', 2026)
+            ->assertSee('Pilih bulan')
+            ->assertDontSee(['Bulan sebelumnya', 'Bulan berikutnya'])
+            ->set('bulan', '2026-11')
             ->assertSee('November 2026')
             ->assertViewHas('perTanggal', fn ($hari) => $hari->isEmpty());
     }

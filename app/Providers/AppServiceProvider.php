@@ -40,6 +40,10 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(120)->by('browser-refresh:'.$request->session()->getId());
         });
 
+        RateLimiter::for('cek-murid', static function (Request $request) {
+            return Limit::perMinute(30)->by('cek-murid:'.$request->ip());
+        });
+
         RateLimiter::for('library-api', static function (Request $request) {
             return Limit::perMinute(120)->by('library-api:'.($request->user()?->id ?: $request->ip()));
         });

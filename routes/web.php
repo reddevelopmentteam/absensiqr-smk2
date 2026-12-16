@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CekMuridController;
 use App\Http\Middleware\PastikanAkunMuridAktif;
 use App\Livewire\Auth\Login;
 use App\Livewire\Murid\Beranda as BerandaMurid;
@@ -15,6 +16,12 @@ use Illuminate\Support\Facades\Storage;
 // Satu halaman login untuk staf (email) dan murid (NIPD).
 Route::middleware('guest:web,murid')->group(function () {
     Route::get('/', Login::class)->name('login-page');
+});
+
+// QR di belakang kartu pelajar; alamat yang tercetak memakai huruf besar.
+Route::middleware('throttle:cek-murid')->group(function () {
+    Route::get('/CEK/{kode}', CekMuridController::class)->name('cek-murid');
+    Route::get('/cek/{kode}', CekMuridController::class);
 });
 
 // Halaman murid: hanya data milik murid yang login.

@@ -10,7 +10,6 @@
 
     <!-- FILTER -->
     <div class="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-
         <!-- top -->
         <div class="mb-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 

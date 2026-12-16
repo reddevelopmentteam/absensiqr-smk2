@@ -173,6 +173,7 @@ middleware `access:<permission>`.
 | Modul | Route penting |
 | --- | --- |
 | General | `dashboard`, `pilih-absen`, `pengaturan`, `refresh-all-browsers` (super admin) |
+| (publik) | `/CEK/{kode}`: cek status murid dari QR di belakang kartu pelajar. Alamatnya diambil dari `APP_URL` saat kartu dicetak, jadi pastikan domainnya benar sebelum mencetak |
 | ScanQR | `scan-qrcode`, `scan-hardware`, `scan-biometrik`, `scan-camera-status` |
 | Absensi | `absensi-murid`, `edit-absen-murid` |
 | DataMaster | `data-murid`, `data-guru`, `data-kelas`, `data-jurusan` (+ `create`/`edit`/`template`) |

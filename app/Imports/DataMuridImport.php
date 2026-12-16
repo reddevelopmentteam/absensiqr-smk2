@@ -121,6 +121,7 @@ class DataMuridImport implements ShouldQueue, ToCollection, WithCalculatedFormul
 
             $payload = [
                 'uuid' => (string) Str::uuid(),
+                'kode_cek' => Murid::buatKodeCek(),
                 'nama' => $nama,
                 'nipd' => $nipd,
                 'jk' => $jk,
@@ -161,8 +162,8 @@ class DataMuridImport implements ShouldQueue, ToCollection, WithCalculatedFormul
         }
 
         $updateColumns = [
-            // `uuid` dan `image_path` sengaja tidak diperbarui saat NIPD sudah
-            // ada. UUID dipakai oleh QR/route, sedangkan foto dikelola dari
+            // `uuid`, `kode_cek`, dan `image_path` sengaja tidak diperbarui saat NIPD
+            // sudah ada. UUID dan kode cek sudah tercetak di QR kartu, sedangkan foto dikelola dari
             // manajemen foto murid dan tidak tersedia dalam berkas import.
             'nama',
             'jk',

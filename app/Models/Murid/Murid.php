@@ -7,6 +7,7 @@ use App\Models\Biometric\BiometricConsent;
 use App\Models\Biometric\BiometricEvaluation;
 use App\Models\Biometric\BiometricTemplate;
 use App\Models\Murid\Rombel\Rombel;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -44,6 +45,9 @@ class Murid extends Model
         'status',
     ];
 
+    /** Ikut di setiap data murid yang dikirim ke pembuat kartu (generateCard.js). */
+    protected $appends = ['url_cek'];
+
     protected $casts = [
         'tanggal_lahir' => 'date:Y-m-d',
     ];
@@ -55,9 +59,33 @@ class Murid extends Model
                 $model->uuid = (string) Str::uuid();
             }
 
+            $model->kode_cek ??= self::buatKodeCek();
+
             if (Schema::hasColumn($model->getTable(), 'status') && ! $model->status) {
                 $model->status = StudentStatus::Aktif->value;
             }
+        });
+    }
+
+    public static function buatKodeCek(): string
+    {
+        return Str::upper(Str::random(12));
+    }
+
+    /**
+     * Isi QR di belakang kartu pelajar. Memakai kode sendiri, bukan UUID: UUID adalah kunci absen.
+     * Huruf besar semua supaya QR-nya lebih renggang dan mudah dipindai pada ukuran kecil.
+     */
+    protected function urlCek(): Attribute
+    {
+        return Attribute::get(function (): ?string {
+            if (! ($this->attributes['kode_cek'] ?? null)) {
+                return null;
+            }
+
+            $alamat = preg_replace_callback('#^[a-z]+://[^/]+#i', fn ($cocok) => Str::upper($cocok[0]), config('app.url'));
+
+            return rtrim($alamat, '/').'/CEK/'.$this->attributes['kode_cek'];
         });
     }
 
