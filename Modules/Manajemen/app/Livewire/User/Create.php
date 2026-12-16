@@ -9,6 +9,7 @@ use App\Models\Admin;
 use App\Models\Guru\Guru;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Guru\AkunGuruService;
 use Livewire\Component;
 
 class Create extends Component
@@ -31,8 +32,24 @@ class Create extends Component
         return Guru::select('id', 'nama')->whereNull('user_id')->distinct()->get();
     }
 
-    public function create()
+    /** Isi nama dan email dari data guru bila masih kosong. */
+    public function updatedGuruId(): void
     {
+        $guru = Guru::find($this->guruId);
+
+        $this->name = $this->name ?: ($guru?->nama ?? '');
+        $this->email = $this->email ?: ($guru?->email ?? '');
+    }
+
+    public function create(AkunGuruService $akunGuru)
+    {
+        // Password kosong untuk akun guru berarti memakai tanggal lahirnya.
+        $passwordBawaan = $akunGuru->passwordBawaan($this->guruId ? Guru::find($this->guruId) : null);
+
+        if (blank($this->password) && $passwordBawaan) {
+            $this->password = $this->password_confirmation = $passwordBawaan;
+        }
+
         $validated = ValidateMagic::run([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
@@ -49,7 +66,7 @@ class Create extends Component
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Email harus berupa alamat email yang valid.',
             'email.unique' => 'Email sudah digunakan.',
-            'password.required' => 'Password wajib diisi.',
+            'password.required' => $this->guruId ? 'Tanggal lahir guru ini belum diisi, jadi password wajib diisi.' : 'Password wajib diisi.',
             'password.string' => 'Password harus berupa teks.',
             'password.min' => 'Password minimal 8 karakter.',
             'roleIds.required' => 'Minimal satu role wajib dipilih.',

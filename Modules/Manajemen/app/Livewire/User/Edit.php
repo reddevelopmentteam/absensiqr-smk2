@@ -8,6 +8,7 @@ use App\Models\Admin;
 use App\Models\Guru\Guru;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Guru\AkunGuruService;
 use Livewire\Component;
 
 class Edit extends Component
@@ -119,6 +120,22 @@ class Edit extends Component
     }
 
 
+    public function resetPasswordGuru(AkunGuruService $akunGuru): void
+    {
+        $password = $akunGuru->passwordBawaan($akunGuru->guruDari($this->user));
+
+        if (! $password) {
+            ToastMagic::warning('Tanggal lahir guru kosong', 'Isi tanggal lahir di data guru terlebih dahulu.');
+
+            return;
+        }
+
+        $this->user->update(['password' => $password]);
+        $this->reset(['password', 'password_confirmation']);
+
+        ToastMagic::success('Password direset', 'Password kembali ke tanggal lahir guru.');
+    }
+
     public function render()
     {
         $selectedGuru = Guru::select('id', 'nama')->find($this->guruId);
@@ -127,6 +144,7 @@ class Edit extends Component
             'roles' => $this->getRoles(),
             'guru' => $this->getGuru(),
             'selectedGuru' => $selectedGuru,
+            'akunGuru' => app(AkunGuruService::class)->guruDari($this->user) !== null,
         ]);
     }
 }

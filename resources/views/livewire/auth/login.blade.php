@@ -5,14 +5,16 @@
     $siteName = $siteSettings['nama_website'] ?? 'ICT Absensi';
     $siteCopyright = $siteSettings['copyright'] ?? 'SMKN 2 Banjarmasin © 2026';
 @endphp
-<div class="relative min-h-screen overflow-hidden bg-gradient-to-br from-blue-deep via-blue-main to-blue-light p-4">
+<div class="relative h-dvh overflow-hidden bg-gradient-to-br from-blue-deep via-blue-main to-blue-light">
 
     <!-- background ornaments -->
     <div class="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-white/10 blur-3xl"></div>
     <div class="absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-cyan-300/20 blur-3xl"></div>
     <div class="absolute left-1/2 top-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-950/20 blur-3xl"></div>
 
-    <div class="relative z-10 flex min-h-screen items-center justify-center">
+    <!-- Body halaman auth tidak bisa discroll, jadi area ini yang discroll di layar pendek. -->
+    <div class="scroll-hidden relative z-10 h-full overflow-y-auto p-4">
+    <div class="flex min-h-full items-center justify-center">
 
         <!-- CARD -->
         <div
@@ -46,6 +48,12 @@
 
                     </div>
 
+                    @if (session('pesan'))
+                        <p role="status" class="mb-5 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                            {{ session('pesan') }}
+                        </p>
+                    @endif
+
                     <!-- form -->
                     <form
                         wire:submit.prevent="login"
@@ -53,19 +61,22 @@
 
                         @csrf
 
-                        <!-- email -->
+                        <!-- email (staf), NUPTK/NIP (guru), atau NIPD (murid) -->
                         <div>
 
-                            <label class="mb-2 block text-sm font-semibold text-gray-700">
-                                Email
+                            <label for="identitas" class="mb-2 block text-sm font-semibold text-gray-700">
+                                Email, NUPTK/NIP, atau NIPD
                             </label>
 
                             <div class="relative">
 
                                 <input
+                                    id="identitas"
                                     type="text"
-                                    wire:model="email"
-                                    placeholder="Masukkan email"
+                                    wire:model="identitas"
+                                    autocomplete="username"
+                                    autocapitalize="none"
+                                    placeholder="Masukkan salah satu"
                                     class="w-full rounded-2xl border border-gray-300 bg-gray-50 px-4 py-3 pr-12 text-sm transition placeholder:text-gray-400 hover:border-blue-main focus:border-blue-main focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
 
                                 <div
@@ -81,7 +92,7 @@
 
                             </div>
 
-                            @error('email')
+                            @error('identitas')
                                 <p class="mt-2 text-sm text-rose-500">
                                     {{ $message }}
                                 </p>
@@ -92,14 +103,17 @@
                         <!-- password -->
                         <div x-data="{ showPassword: false }">
 
-                            <label class="mb-2 block text-sm font-semibold text-gray-700">
+                            <label for="password" class="mb-2 block text-sm font-semibold text-gray-700">
                                 Password
                             </label>
 
                             <div class="relative">
 
                                 <input
+                                    id="password"
                                     wire:model="password"
+                                    type="password"
+                                    autocomplete="current-password"
                                     :type="showPassword ? 'text' : 'password'"
                                     placeholder="Masukkan password"
                                     class="w-full rounded-2xl border border-gray-300 bg-gray-50 px-4 py-3 pr-12 text-sm transition placeholder:text-gray-400 hover:border-blue-main focus:border-blue-main focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
@@ -125,10 +139,17 @@
                                 </p>
                             @enderror
 
+                            <p class="mt-2 text-xs text-gray-500">
+                                Guru dan murid: password awal adalah tanggal lahir, contoh 20090117.
+                            </p>
+
                         </div>
 
-                        <!-- remember me -->
-                        <div class="flex items-center justify-end">
+                        <!-- remember me: hanya untuk staf, disembunyikan saat yang diketik NIPD
+                             (NIPD pendek; NUPTK 16 digit dan NIP 18 digit) -->
+                        <div class="flex items-center justify-end"
+                            x-data
+                            :class="{ 'invisible': $wire.identitas && ! $wire.identitas.includes('@') && $wire.identitas.trim().length < 16 }">
 
                             <label class="group flex cursor-pointer items-center gap-3 select-none">
 
@@ -244,7 +265,7 @@
                         </h2>
 
                         <p class="mt-3 max-w-md text-sm leading-relaxed text-blue-100">
-                            Kelola absensi murid dan guru dengan lebih cepat, rapi, dan terintegrasi.
+                            Absensi murid dan guru yang lebih cepat, rapi, dan terintegrasi.
                         </p>
 
                     </div>
@@ -256,5 +277,7 @@
         </div>
 
     </div>
+
+</div>
 
 </div>

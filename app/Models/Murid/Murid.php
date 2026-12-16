@@ -82,6 +82,12 @@ class Murid extends Model
         return $this->belongsTo(Rombel::class)->withTrashed();
     }
 
+    /** Akun login murid; belum tentu ada, dan ikut memuat yang sudah dihapus. Lihat AkunMurid. */
+    public function akun()
+    {
+        return $this->hasOne(AkunMurid::class)->withTrashed();
+    }
+
     /**
      * Relasi ke status absen
      */

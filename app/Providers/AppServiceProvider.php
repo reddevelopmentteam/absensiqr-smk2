@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\PastikanAkunMuridAktif;
 use App\Models\Murid\Murid;
 use App\Models\Setting;
 use App\Observers\MuridObserver;
@@ -13,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -47,5 +49,8 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Murid::observe(MuridObserver::class);
+
+        // Akun yang dinonaktifkan juga harus tertolak pada request Livewire.
+        Livewire::addPersistentMiddleware([PastikanAkunMuridAktif::class]);
     }
 }

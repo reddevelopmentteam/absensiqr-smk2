@@ -209,6 +209,16 @@
 
                 </div>
 
+                @if ($akunGuru)
+                    <button
+                        type="button"
+                        wire:click="resetPasswordGuru"
+                        wire:confirm="Kembalikan password guru ini ke tanggal lahir?"
+                        class="mt-2 text-sm font-medium text-blue-main hover:text-blue-deep hover:underline">
+                        Reset ke tanggal lahir
+                    </button>
+                @endif
+
                 @error('password')
                 <p class="mt-2 text-sm text-rose-500">
                     {{ $message }}

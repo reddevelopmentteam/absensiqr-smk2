@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Murid\AkunMurid;
 use App\Models\User;
 
 return [
@@ -45,6 +46,12 @@ return [
             // Lifetime of the "remember me" cookie, in minutes.
             'remember' => (int) env('AUTH_REMEMBER_LIFETIME', 576000),
         ],
+
+        // Murid login dengan NIPD di halaman login yang sama, terpisah dari akun staf.
+        'murid' => [
+            'driver' => 'session',
+            'provider' => 'akun_murid',
+        ],
     ],
 
     /*
@@ -68,6 +75,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'akun_murid' => [
+            'driver' => 'eloquent',
+            'model' => AkunMurid::class,
         ],
 
         // 'users' => [

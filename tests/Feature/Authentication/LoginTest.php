@@ -19,7 +19,7 @@ class LoginTest extends TestCase
         $user = $this->createUser(isActive: true);
 
         Livewire::test(Login::class)
-            ->set('email', $user->email)
+            ->set('identitas', $user->email)
             ->set('password', 'secret-password')
             ->call('login')
             ->assertRedirect(route('dashboard'));
@@ -32,7 +32,7 @@ class LoginTest extends TestCase
         $user = $this->createUser(isActive: false);
 
         Livewire::test(Login::class)
-            ->set('email', $user->email)
+            ->set('identitas', $user->email)
             ->set('password', 'secret-password')
             ->call('login');
 

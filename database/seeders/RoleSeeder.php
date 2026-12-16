@@ -35,6 +35,7 @@ class RoleSeeder extends Seeder
             'generate-qr',
             'manajemen-waktu',
             'manajemen-murid',
+            'manajemen-akun-murid',
             'manajemen-lainnya',
             'manajemen-role',
             'manajemen-tahun-ajaran',

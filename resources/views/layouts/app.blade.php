@@ -47,7 +47,7 @@
     <body class="cursor-auto bg-blue-50 overflow-hidden" x-data="{ openside: false, isSidebarCollapsed: $persist({{ $isSidebarCollapsed ? 'true' : 'false' }}).as('sidebar-collapsed'), sidebarGroupExpand(e) { const btn = e.target && e.target.closest ? e.target.closest('#app-sidebar .sidebar-group-btn') : null; if (!btn || !this.isSidebarCollapsed) return; this.isSidebarCollapsed = false; if (window.matchMedia('(min-width: 768px)').matches) e.stopPropagation(); } }" x-init="$watch('isSidebarCollapsed', (v) => { try { document.cookie = 'sidebar-collapsed=' + (v ? '1' : '0') + '; path=/; max-age=31536000; SameSite=Lax'; if (v) { document.documentElement.setAttribute('data-sidebar-collapsed', 'true'); } else { document.documentElement.removeAttribute('data-sidebar-collapsed'); } } catch (e) {} }); $watch('openside', (v) => { const mq = window.matchMedia('(max-width: 767px)'); document.body.classList.toggle('sidebar-drawer-open', v && mq.matches); }); if (window.__sidebarResizeGuard) window.removeEventListener('resize', window.__sidebarResizeGuard); window.__sidebarResizeGuard = () => { if (window.matchMedia('(min-width: 768px)').matches) { document.body.classList.remove('sidebar-drawer-open'); } }; window.addEventListener('resize', window.__sidebarResizeGuard)" @click.capture="sidebarGroupExpand($event)">
         <main class="h-screen flex justify-start min-w-0" >
             <livewire:components.sidebar :key="'layout-sidebar'" />
-            <div class="flex-1 flex flex-col min-h-0 min-w-0 overflow-y-auto overflow-x-clip" >
+            <div class="flex-1 flex flex-col min-h-0 min-w-0 overflow-y-auto overflow-x-clip scroll-hidden" >
                 <div class="p-4">
                     <livewire:components.header :key="'layout-header'" />
                     {{ $slot }}
@@ -56,6 +56,15 @@
         </main>
         @if (app()->environment('local'))
             <livewire:components.test-time :key="'layout-test-time-app'" />
+        @endif
+
+        @if (session('toastMagic'))
+            {{-- Toast yang harus tampil setelah pindah halaman, lihat resources/js/toastFlash.js.
+                 Dihapus setelah jalan supaya tidak muncul lagi saat tombol kembali ditekan. --}}
+            <script>
+                window.toastFlash = @js(session('toastMagic'));
+                document.currentScript?.remove();
+            </script>
         @endif
 
         @livewireScripts

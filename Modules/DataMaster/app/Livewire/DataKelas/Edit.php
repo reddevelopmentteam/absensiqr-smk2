@@ -11,7 +11,7 @@ use App\Models\Murid\Rombel\Rombel;
 use App\Models\Murid\Rombel\Tingkat;
 use App\Models\Role;
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
+use App\Services\Guru\AkunGuruService;
 use Livewire\Component;
 
 class Edit extends Component
@@ -213,10 +213,21 @@ class Edit extends Component
             return false;
         }
 
+        $password = app(AkunGuruService::class)->passwordBawaan($guru);
+
+        if (! $password) {
+            ToastMagic::warning(
+                'Tanggal lahir guru kosong',
+                'Isi tanggal lahir di data guru karena dipakai sebagai password awal akun.'
+            );
+
+            return false;
+        }
+
         $user = User::create([
             'name' => $guru->nama,
             'email' => $guru->email,
-            'password' => Hash::make('gurusmkn2bjm'),
+            'password' => $password,
             'role_id' => $roleId,
             'is_active' => true,
         ]);

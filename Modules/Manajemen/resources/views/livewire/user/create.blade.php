@@ -204,6 +204,10 @@
 
                 </div>
 
+                <p class="mt-2 text-xs text-gray-500">
+                    Untuk akun guru boleh dikosongkan: password awalnya tanggal lahir, contoh 19850117.
+                </p>
+
                 @error('password')
                     <p class="mt-2 text-sm text-rose-500">
                         {{ $message }}

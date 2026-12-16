@@ -1,13 +1,25 @@
 <?php
 
+use App\Http\Middleware\PastikanAkunMuridAktif;
 use App\Livewire\Auth\Login;
+use App\Livewire\Murid\Riwayat as RiwayatMurid;
 use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
-Route::middleware('guest')->group(function () {
+// Satu halaman login untuk staf (email) dan murid (NIPD).
+Route::middleware('guest:web,murid')->group(function () {
     Route::get('/', Login::class)->name('login-page');
+});
+
+// Halaman murid: riwayat absensinya sendiri.
+Route::prefix('murid')->name('murid.')->group(function () {
+    Route::redirect('/', '/murid/riwayat');
+    Route::redirect('/login', '/');
+    Route::get('/riwayat', RiwayatMurid::class)
+        ->middleware(['auth:murid', PastikanAkunMuridAktif::class])
+        ->name('riwayat');
 });
 
 // Endpoint ini hanya tersedia untuk sesi login dan hanya mengirim UUID pada header.
