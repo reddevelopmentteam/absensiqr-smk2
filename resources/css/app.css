@@ -45,9 +45,14 @@
     }
 }
 
-/* hanya berlaku di dropdown */
+/* sembunyikan scrollbar: dropdown, body auth, dan area konten utama */
+.scroll-hidden {
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* legacy Edge/IE */
+}
+
 .scroll-hidden::-webkit-scrollbar {
-    display: none;
+    display: none; /* Chrome/Safari/Edge */
 }
 
 /* hanya berlaku di dropdown */
@@ -263,6 +268,28 @@
     html[data-sidebar-collapsed='true'] #app-sidebar .sidebar-toggle {
         margin-left: 0;
         margin-right: 0;
+    }
+
+    /* Pencarian menu di rail: tinggal ikon; diklik/difokus, sidebar melebar. */
+    #app-sidebar.sidebar-collapsed .sidebar-search input,
+    html[data-sidebar-collapsed='true'] #app-sidebar .sidebar-search input {
+        padding-left: 0;
+        padding-right: 0;
+        cursor: pointer;
+    }
+
+    #app-sidebar.sidebar-collapsed .sidebar-search input::placeholder,
+    html[data-sidebar-collapsed='true']
+        #app-sidebar
+        .sidebar-search
+        input::placeholder {
+        color: transparent;
+    }
+
+    #app-sidebar.sidebar-collapsed .sidebar-search-icon,
+    html[data-sidebar-collapsed='true'] #app-sidebar .sidebar-search-icon {
+        left: 50%;
+        translate: -50% -50%;
     }
 
     /* tooltip only on hover/focus when collapsed */

@@ -18,6 +18,43 @@
         $isSidebarCollapsed = request()->cookie('sidebar-collapsed') === '1';
     @endphp
     <aside id="app-sidebar" x-cloak aria-label="Sidebar navigasi utama"
+        x-data="{
+            cariMenu: '',
+            daftarMenu: [],
+            init() {
+                const teks = el => el.textContent.trim().replace(/\s+/g, ' ')
+
+                // Diambil dari menu yang dirender, jadi hak akses user otomatis ikut berlaku.
+                this.daftarMenu = [...this.$el.querySelectorAll('a.sidebar-leaf')].map(link => {
+                    const grup = []
+                    for (let el = link.closest('.sidebar-group-wrap'); el; el = el.parentElement.closest('.sidebar-group-wrap')) {
+                        grup.unshift(teks(el.querySelector('.sidebar-label')))
+                    }
+
+                    return {
+                        href: link.href,
+                        nama: teks(link.querySelector('.sidebar-label')),
+                        grup: grup.join(' / '),
+                        ikon: link.querySelector('iconify-icon')?.getAttribute('icon'),
+                        aktif: link.hasAttribute('aria-current'),
+                    }
+                })
+
+                this.$watch('isSidebarCollapsed', ciut => { if (ciut) this.cariMenu = '' })
+            },
+            get hasilMenu() {
+                const kata = this.cariMenu.toLowerCase().split(/\s+/).filter(Boolean)
+                const cocok = teks => kata.every(k => teks.toLowerCase().includes(k))
+
+                // Yang cocok di nama menu didahulukan dari yang hanya cocok di nama grupnya.
+                return this.daftarMenu
+                    .filter(m => cocok(m.grup + ' ' + m.nama))
+                    .sort((a, b) => cocok(b.nama) - cocok(a.nama))
+            },
+            bukaPencarian() {
+                if (window.matchMedia('(min-width: 768px)').matches) this.isSidebarCollapsed = false
+            },
+        }"
         class="fixed md:sticky top-0 right-0 md:right-auto md:left-0
             z-50 flex h-screen w-64 sm:w-72 md:w-72 lg:w-80
             max-w-[85vw] shrink-0 flex-col p-1
@@ -65,8 +102,68 @@
 
         <hr class="mt-5 text-white">
 
-        <!-- menu -->
-        <ul class="mt-5 md:pb-20 pb-40 flex-1 overflow-y-auto pr-0 md:pr-2 scroll-thin space-y-2">
+        <!-- cari menu -->
+        <div class="sidebar-search relative mx-2 mt-4 shrink-0" title="Cari menu" @click="$refs.cariMenu.focus()">
+            <iconify-icon icon="mdi:magnify" width="22" height="22"
+                class="sidebar-search-icon pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-300"></iconify-icon>
+
+            <input type="text" x-ref="cariMenu" x-model="cariMenu" @focus="bukaPencarian()"
+                @keydown.enter.prevent="cariMenu.trim() && $refs.hasil.querySelector('a')?.click()"
+                @keydown.escape="if (cariMenu) { cariMenu = ''; $event.stopPropagation() }"
+                placeholder="Cari menu..." aria-label="Cari menu" autocomplete="off" enterkeyhint="go"
+                class="w-full rounded-xl border border-white/15 bg-white/10 py-2.5 pl-11 pr-10 text-sm text-white placeholder:text-gray-300 focus:border-white/50 focus:outline-none focus:ring-2 focus:ring-white/20">
+
+            <button type="button" x-show="cariMenu" @click="cariMenu = ''" aria-label="Hapus pencarian"
+                style="display: none;"
+                class="absolute right-2 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-lg p-1 text-gray-300 hover:text-white focus-visible:outline-2 focus-visible:outline-white">
+                <iconify-icon icon="lineicons:xmark" width="18" height="18"></iconify-icon>
+            </button>
+        </div>
+
+        <!-- hasil pencarian menu -->
+        <ul x-ref="hasil" x-show="cariMenu.trim()" style="display: none;"
+            class="mt-4 flex-1 space-y-1 overflow-y-auto pb-40 scroll-thin md:pb-20">
+            <template x-for="menu in hasilMenu" :key="menu.href">
+                <li>
+                    <a :href="menu.href" wire:navigate :aria-current="menu.aktif ? 'page' : null"
+                        :class="menu.aktif ? 'bg-blue-deep-solid text-white' : 'text-gray-200'"
+                        class="mx-2 flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-blue-deep-solid focus-visible:outline-2 focus-visible:outline-white">
+                        {{-- noobserver: tanpa ini ikon bisa kosong saat urutan hasil berubah --}}
+                        <iconify-icon noobserver :icon="menu.ikon" width="24" height="24" class="shrink-0"></iconify-icon>
+                        <span class="min-w-0">
+                            <span class="block truncate font-semibold capitalize" x-text="menu.nama"></span>
+                            <span class="block truncate text-xs capitalize text-gray-300" x-show="menu.grup" x-text="menu.grup"></span>
+                        </span>
+                    </a>
+                </li>
+            </template>
+            <li x-show="! hasilMenu.length" role="status" class="px-5 py-3 text-sm text-gray-300">
+                Menu tidak ditemukan.
+            </li>
+        </ul>
+
+        <!-- menu: wire:navigate merender ulang sidebar, jadi posisi scroll terakhir
+             dipulihkan lalu digeser seperlunya supaya menu aktif terlihat. Microtask:
+             setelah submenu terbuka, tetapi sebelum layar digambar (tanpa kedipan). -->
+        <ul x-show="! cariMenu.trim()" x-data="{
+                restoreScroll() {
+                    this.$el.scrollTop = Number(sessionStorage.getItem('sidebar-scroll')) || 0
+
+                    const active = this.$el.querySelector('[aria-current=page]')
+                    if (! active?.offsetParent) return
+
+                    const menu = this.$el.getBoundingClientRect()
+                    const item = active.getBoundingClientRect()
+                    // Footer sidebar menutupi bagian bawah daftar menu.
+                    const bottom = Math.min(menu.bottom, this.$el.parentElement.querySelector('.sidebar-footer').getBoundingClientRect().top)
+
+                    if (item.top < menu.top) this.$el.scrollTop -= menu.top - item.top + 8
+                    else if (item.bottom > bottom) this.$el.scrollTop += item.bottom - bottom + 8
+                }
+            }"
+            x-init="queueMicrotask(() => restoreScroll())"
+            @scroll.passive="sessionStorage.setItem('sidebar-scroll', $el.scrollTop)"
+            class="mt-5 md:pb-20 pb-40 flex-1 overflow-y-auto pr-0 md:pr-2 scroll-thin space-y-2">
             @if ($canAccessRoute('dashboard'))
                 <!-- dashboard -->
                 <li>
@@ -382,7 +479,7 @@
 
             <!-- manajemen -->
             @if ($canAccessGroup('Manajemen'))
-                <li class="sidebar-group-wrap relative" x-data="{ open: $persist({{ request()->routeIs(['manajemen-waktu', 'manajemen-foto-murid', 'generate-QR', 'manajemen-user', 'manajemen-tahun-ajaran', 'manajemen-role']) ? 'true' : 'false' }}).using(sessionStorage).as('sidebar-manajemen') }">
+                <li class="sidebar-group-wrap relative" x-data="{ open: $persist({{ request()->routeIs(['manajemen-waktu', 'manajemen-foto-murid', 'manajemen-akun-murid', 'generate-QR', 'manajemen-user', 'manajemen-tahun-ajaran', 'manajemen-role']) ? 'true' : 'false' }}).using(sessionStorage).as('sidebar-manajemen') }">
                     <button x-bind:aria-expanded="open.toString()" aria-haspopup="true" @click="open = !open"
                         class="sidebar-group-btn relative flex w-full items-center justify-between rounded-lg px-4 py-2 text-white hover:bg-blue-deep-solid">
                         <span class="flex items-center gap-2 capitalize min-w-0">
@@ -412,6 +509,14 @@
                             <li>
                                 <x-nav-link href="{{ route('manajemen-foto-murid') }}" icon="manajemenMurid">
                                     Foto Murid
+                                </x-nav-link>
+                            </li>
+                        @endif
+
+                        @if ($canAccessRoute('manajemen-akun-murid'))
+                            <li>
+                                <x-nav-link href="{{ route('manajemen-akun-murid') }}" icon="manajemenAkunMurid">
+                                    Akun Murid
                                 </x-nav-link>
                             </li>
                         @endif

@@ -76,6 +76,10 @@
             'active' => 'flowbite:user-graduate-solid',
             'inactive' => 'flowbite:user-graduate-outline'
         ],
+        'manajemenAkunMurid' => [
+            'active' => 'mdi:account-key',
+            'inactive' => 'mdi:account-key-outline'
+        ],
         'manajemenQR' => [
             'active' => 'mdi:qrcode-scan',
             'inactive' => 'mdi:qrcode'
@@ -110,6 +114,7 @@
     <a
         href="{{ $href }}"
         wire:navigate
+        @if ($active) aria-current="page" @endif
         {{ $attributes->merge([
             'class' => 'sidebar-leaf group/nav relative transition-all duration-150 px-2 mx-2 py-2 rounded-xl capitalize font-semibold flex items-center gap-2 ' .
                         ($active
