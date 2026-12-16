@@ -321,7 +321,7 @@
 
             <!-- manajemen -->
             @if ($canAccessGroup('Manajemen'))
-                <li class="sidebar-group-wrap relative" x-data="{ open: $persist({{ request()->routeIs(['manajemen-waktu', 'manajemen-foto-murid', 'manajemen-akun-murid', 'generate-QR', 'manajemen-user', 'manajemen-tahun-ajaran', 'manajemen-role']) ? 'true' : 'false' }}).using(sessionStorage).as('sidebar-manajemen') }">
+                <li class="sidebar-group-wrap relative" x-data="{ open: $persist({{ request()->routeIs(['manajemen-waktu', 'manajemen-foto-murid', 'manajemen-akun-murid', 'manajemen-akun-guru', 'generate-QR', 'manajemen-user', 'manajemen-tahun-ajaran', 'manajemen-role']) ? 'true' : 'false' }}).using(sessionStorage).as('sidebar-manajemen') }">
                     <button x-bind:aria-expanded="open.toString()" aria-haspopup="true" @click="open = !open"
                         class="sidebar-group-btn relative flex w-full items-center justify-between rounded-lg px-4 py-2 text-white hover:bg-blue-deep-solid">
                         <span class="flex items-center gap-2 capitalize min-w-0">
@@ -359,6 +359,14 @@
                             <li>
                                 <x-nav-link href="{{ route('manajemen-akun-murid') }}" icon="manajemenAkunMurid">
                                     Akun Murid
+                                </x-nav-link>
+                            </li>
+                        @endif
+
+                        @if ($canAccessRoute('manajemen-akun-guru'))
+                            <li>
+                                <x-nav-link href="{{ route('manajemen-akun-guru') }}" icon="manajemenAkunGuru">
+                                    Akun Guru
                                 </x-nav-link>
                             </li>
                         @endif

@@ -80,6 +80,10 @@
             'active' => 'mdi:account-key',
             'inactive' => 'mdi:account-key-outline'
         ],
+        'manajemenAkunGuru' => [
+            'active' => 'mdi:account-tie',
+            'inactive' => 'mdi:account-tie-outline'
+        ],
         'manajemenQR' => [
             'active' => 'mdi:qrcode-scan',
             'inactive' => 'mdi:qrcode'

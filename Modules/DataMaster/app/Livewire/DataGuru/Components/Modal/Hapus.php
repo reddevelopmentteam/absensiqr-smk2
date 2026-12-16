@@ -4,6 +4,8 @@ namespace Modules\DataMaster\Livewire\DataGuru\Components\Modal;
 
 use App\Helpers\ToastMagic;
 use App\Models\Guru\Guru;
+use App\Services\Guru\AkunGuruService;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 class Hapus extends Component
@@ -15,14 +17,21 @@ class Hapus extends Component
         $this->guru = Guru::findOrFail($id);
     }
 
-    public function destroy(): void
+    public function destroy(AkunGuruService $akunGuru): void
     {
         if (!$this->guru) {
             return;
         }
 
         $nama = $this->guru->nama;
-        $this->guru->delete();
+
+        try {
+            $akunGuru->hapusGuru($this->guru);
+        } catch (ValidationException $e) {
+            ToastMagic::warning('Guru tidak bisa dihapus', $e->getMessage());
+
+            return;
+        }
 
         ToastMagic::success('Guru berhasil dihapus', "Data guru {$nama} berhasil dihapus.");
 

@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Manajemen\Livewire\AkunGuru\Manajemen as ManajemenAkunGuru;
 use Modules\Manajemen\Livewire\AkunMurid\Manajemen as ManajemenAkunMurid;
 use Modules\Manajemen\Livewire\GenerateQR\Generate as GenerateQR;
 use Modules\Manajemen\Livewire\MuridFoto\Create as TambahFoto;
@@ -28,6 +29,9 @@ Route::prefix('/manajemen')->group(function () {
 
     // akun login murid
     Route::get('/akun-murid', ManajemenAkunMurid::class)->middleware('access:manajemen-akun-murid')->name('manajemen-akun-murid');
+
+    // akun login guru
+    Route::get('/akun-guru', ManajemenAkunGuru::class)->middleware('access:manajemen-akun-guru')->name('manajemen-akun-guru');
 
     // generate
     Route::get('/generate-qr', GenerateQR::class)->middleware('access:generate-qr')->name('generate-QR');

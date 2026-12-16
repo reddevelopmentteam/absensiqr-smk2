@@ -147,6 +147,7 @@ class User extends Authenticatable
             'generate-qr' => 'generate-QR',
             'manajemen-waktu' => 'manajemen-waktu',
             'manajemen-murid' => 'manajemen-murid',
+            'manajemen-akun-guru' => 'manajemen-akun-guru',
             'manajemen-lainnya' => 'manajemen-tahun-ajaran',
             'manajemen-role' => 'manajemen-role',
             'manajemen-tahun-ajaran' => 'manajemen-tahun-ajaran',

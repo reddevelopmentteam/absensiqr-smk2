@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Modules\DataMaster\Livewire\DataKelas\Create as CreateKelas;
+use Modules\DataMaster\Livewire\DataKelas\Edit as EditKelas;
 use Modules\Manajemen\Livewire\User\Create as CreateUser;
 use Modules\Manajemen\Livewire\User\Edit as EditUser;
 use Tests\TestCase;
@@ -111,25 +112,40 @@ class AkunGuruTest extends TestCase
         $this->assertGuest('web');
     }
 
-    public function test_akun_wali_kelas_baru_memakai_tanggal_lahir(): void
+    public function test_data_kelas_tidak_membuat_atau_mengaktifkan_akun_guru(): void
     {
-        $this->role();
-        $guru = $this->guru(['tanggal_lahir' => null]);
+        $role = $this->role();
+        $guru = $this->guru(['tanggal_lahir' => null, 'email' => null]);
         Tingkat::create(['nama' => 'X']);
-        $buat = fn () => Livewire::test(CreateKelas::class)
-            ->set('tingkat_id', 'X')
+        Tingkat::create(['nama' => 'XI']);
+        $buat = fn (string $tingkat, Guru $guru) => Livewire::test(CreateKelas::class)
+            ->set('tingkat_id', $tingkat)
             ->set('jurusan_id', Jurusan::firstOrCreate(['nama' => 'RPL'])->id)
             ->set('tahun_masuk', 2026)
             ->set('guru_id', $guru->id)
             ->call('store');
 
-        $buat()->assertDispatched('toastMagic', title: 'Tanggal lahir guru kosong');
+        $buat('X', $guru)->assertHasNoErrors();
+        $this->assertSame($guru->id, Rombel::query()->sole()->wali_guru_id);
         $this->assertSame(0, User::query()->count());
-        $this->assertSame(0, Rombel::query()->count());
 
-        $guru->update(['tanggal_lahir' => '1985-01-17']);
-        $buat();
-        $this->assertTrue(Hash::check('19850117', $guru->fresh()->user->password));
+        $buat('XI', $guru)->assertHasErrors('guru_id');
+        $this->assertSame(1, Rombel::query()->count());
+
+        $operator = $this->role('Operator');
+        $user = User::create([
+            'name' => 'Guru Lain', 'email' => 'lain@example.test', 'password' => 'password',
+            'role_id' => $operator->id, 'is_active' => false,
+        ]);
+        $lain = $this->guru(['nuptk' => '2', 'nip' => '3', 'email' => 'lain@example.test', 'user_id' => $user->id]);
+
+        $buat('XI', $lain)->assertHasNoErrors();
+        $this->assertTrue($user->fresh()->hasRole($role->name));
+        $this->assertFalse((bool) $user->fresh()->is_active);
+
+        Livewire::test(EditKelas::class, ['rombelId' => Rombel::query()->where('wali_guru_id', $lain->id)->value('id')])
+            ->set('guru_id', $guru->id)->call('update')->assertHasErrors('guru_id')
+            ->set('guru_id', $lain->id)->call('update')->assertHasNoErrors();
     }
 
     public function test_admin_membuat_dan_mereset_akun_guru(): void

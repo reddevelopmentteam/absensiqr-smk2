@@ -23,7 +23,7 @@
 
         <p class="text-gray-600 mb-6 px-6">
             Apakah kamu yakin ingin menghapus data guru ini? "{{ $guru->nama ?? '-' }}",
-            Data yang dihapus tidak dapat dikembalikan.
+            Akun login guru ini ikut dihapus. Data yang dihapus tidak dapat dikembalikan.
         </p>
 
         <div class="flex justify-end gap-3 px-6">

@@ -9,9 +9,8 @@ use App\Models\Murid\Rombel\Indeks;
 use App\Models\Murid\Rombel\Jurusan;
 use App\Models\Murid\Rombel\Rombel;
 use App\Models\Murid\Rombel\Tingkat;
-use App\Models\Role;
-use App\Models\User;
 use App\Services\Guru\AkunGuruService;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 class Create extends Component
@@ -127,8 +126,14 @@ class Create extends Component
             return;
         }
 
-        if ($this->guru_id && ! $this->ensureWaliKelasUser($this->guru_id)) {
-            return;
+        if ($this->guru_id) {
+            try {
+                app(AkunGuruService::class)->pastikanBelumJadiWali($this->guru_id);
+            } catch (ValidationException $e) {
+                ToastMagic::warning($e->getMessage());
+
+                throw $e;
+            }
         }
 
         $exists = Rombel::query()
@@ -151,81 +156,17 @@ class Create extends Component
             'wali_guru_id' => $this->guru_id,
         ]);
 
+        // Akun guru tidak dibuat di sini; registrasinya di Manajemen → Akun Guru.
+        if ($this->guru_id) {
+            app(AkunGuruService::class)->beriRoleWali(Guru::query()->findOrFail($this->guru_id));
+        }
+
         ToastMagic::success(
             'Menambahkan Kelas',
             'Berhasil menambahkan kelas.'
         );
 
         $this->reset(['tingkat_id', 'jurusan_id', 'indeks_id', 'tahun_masuk', 'guru_id']);
-    }
-
-    private function ensureWaliKelasUser(int $guruId): bool
-    {
-        $guru = Guru::find($guruId);
-        if (! $guru) {
-            ToastMagic::error('Wali kelas tidak ditemukan.');
-
-            return false;
-        }
-
-        $roleId = Role::query()->where('name', 'Wali Kelas')->value('id');
-        if (! $roleId) {
-            ToastMagic::error('Role wali kelas belum tersedia.');
-
-            return false;
-        }
-
-        $user = $guru->user_id ? User::find($guru->user_id) : null;
-
-        if (! $user && $guru->email) {
-            $user = User::query()->where('email', $guru->email)->first();
-        }
-
-        if ($user) {
-            $user->update([
-                'is_active' => true,
-            ]);
-            $user->roles()->syncWithoutDetaching([$roleId]);
-
-            if (! $guru->user_id) {
-                $guru->update(['user_id' => $user->id]);
-            }
-
-            return true;
-        }
-
-        if (! $guru->email) {
-            ToastMagic::warning(
-                'Email guru kosong',
-                'Isi email guru agar akun wali kelas bisa dibuat.'
-            );
-
-            return false;
-        }
-
-        $password = app(AkunGuruService::class)->passwordBawaan($guru);
-
-        if (! $password) {
-            ToastMagic::warning(
-                'Tanggal lahir guru kosong',
-                'Isi tanggal lahir di data guru karena dipakai sebagai password awal akun.'
-            );
-
-            return false;
-        }
-
-        $user = User::create([
-            'name' => $guru->nama,
-            'email' => $guru->email,
-            'password' => $password,
-            'role_id' => $roleId,
-            'is_active' => true,
-        ]);
-        $user->roles()->sync([$roleId]);
-
-        $guru->update(['user_id' => $user->id]);
-
-        return true;
     }
 
     public function render()

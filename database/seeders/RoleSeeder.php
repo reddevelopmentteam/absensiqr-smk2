@@ -36,6 +36,7 @@ class RoleSeeder extends Seeder
             'manajemen-waktu',
             'manajemen-murid',
             'manajemen-akun-murid',
+            'manajemen-akun-guru',
             'manajemen-lainnya',
             'manajemen-role',
             'manajemen-tahun-ajaran',

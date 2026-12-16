@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AccessMiddleware;
+use App\Http\Middleware\KeluarkanStafNonaktif;
 use App\Http\Middleware\RefreshRememberCookie;
 use App\Http\Middleware\SuperAdminMiddleware;
 use App\Http\Middleware\TestTime;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['sidebar-collapsed']);
         $middleware->web(append: [
             TestTime::class,
+            KeluarkanStafNonaktif::class,
             RefreshRememberCookie::class,
         ]);
         $middleware->redirectGuestsTo(fn () => route('login-page'));

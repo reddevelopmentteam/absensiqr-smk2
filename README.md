@@ -178,13 +178,14 @@ middleware `access:<permission>`.
 | Absensi | `absensi-murid`, `edit-absen-murid` |
 | DataMaster | `data-murid`, `data-guru`, `data-kelas`, `data-jurusan` (+ `create`/`edit`/`template`) |
 | Laporan | `rekap-absen-murid`, `riwayat-absen-murid`, `riwayat-detail-absen-murid`, `laporan-izin-keluar`, `cetak-izin-keluar`, `surat-izin-keluar`, `cetak-izin-telat`, `surat-izin-telat` |
-| Manajemen | `generate-QR`, `manajemen-foto-murid`, `manajemen-akun-murid`, `manajemen-role`, `manajemen-user`, `manajemen-tahun-ajaran`, `manajemen-waktu` |
+| Manajemen | `generate-QR`, `manajemen-foto-murid`, `manajemen-akun-murid`, `manajemen-akun-guru`, `manajemen-role`, `manajemen-user`, `manajemen-tahun-ajaran`, `manajemen-waktu` |
 | Profil | `profil` |
 
 **Login** hanya satu, di `/`: isian berisi `@` diproses sebagai email staf, NUPTK/NIP
 yang cocok sebagai akun guru (keduanya guard `web`), selain itu sebagai NIPD murid
-(guard `murid`, tabel `akun_murid`). Akun guru dibuat saat dijadikan wali kelas atau
-lewat Manajemen → User; password awalnya juga tanggal lahir. Murid
+(guard `murid`, tabel `akun_murid`). Akun guru tidak dibuat otomatis:
+guru diberi kelas lalu diregistrasi di Manajemen → Akun Guru (aturannya di `App\Services\Guru\AkunGuruService`);
+password awalnya juga tanggal lahir. Staf yang bukan wali kelas dibuat di Manajemen → User. Murid
 diarahkan ke `/murid/beranda` (halaman lain: `/murid/kalender`, `/murid/riwayat`, `/murid/profil`;
 menunya di `App\Support\MenuMurid`). Murid bisa mengganti password sendiri di Profil. Password bawaan murid = tanggal lahir `yyyymmdd`;
 `akun_murid.password` bernilai NULL selama password bawaan masih dipakai. Akun dikelola di Manajemen → Akun Murid.
