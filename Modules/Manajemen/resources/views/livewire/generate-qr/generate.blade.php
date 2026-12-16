@@ -602,8 +602,7 @@
             let totalData = 0;
             let currentRunId = null;
             let cardsSinceYield = 0;
-            let appendedBackPages = new Set();
-            let backSourceByClass = new Map();
+            let generatedClasses = new Set();
             let zip = null;
             let zipChunks = [];
 
@@ -612,8 +611,7 @@
                 totalData = 0;
                 cardsSinceYield = 0;
                 zipChunks = [];
-                appendedBackPages = new Set();
-                backSourceByClass = new Map();
+                generatedClasses = new Set();
 
                 progressTextMurid.textContent = '0/0';
                 progressPercentMurid.textContent = '0%';
@@ -791,14 +789,13 @@
 
                         if (cardCanvas) {
                             const className = murid?.rombel?.nama_lengkap ?? 'Kelas';
-                            if (!backSourceByClass.has(className)) {
-                                backSourceByClass.set(className, { murid, qrSvg: svgString });
-                            }
+                            generatedClasses.add(className);
                             await window.addStudentCardToPdf?.({
                                 className,
                                 canvas: cardCanvas,
                                 orientation: event.orientation ?? 'horizontal',
-                                model: event.model ?? 'standar'
+                                murid,
+                                qrSvg: svgString
                             });
                             releaseCanvas(cardCanvas);
                         }
@@ -820,15 +817,9 @@
 
                     if (processed >= totalData) {
                         await yieldToBrowser(true);
-                        const orientation = event.orientation ?? 'horizontal';
-                        for (const murid of dataMurid) {
-                            const className = murid?.rombel?.nama_lengkap ?? 'Kelas';
-                            if (!appendedBackPages.has(className)) {
-                                appendedBackPages.add(className);
-                                const backSource = backSourceByClass.get(className) ?? { murid, qrSvg: '' };
-                                await window.appendStudentCardBackPage?.({ className, orientation, model: event.model ?? 'standar', murid: backSource.murid, qrSvg: backSource.qrSvg });
-                                await yieldToBrowser(true);
-                            }
+                        for (const className of generatedClasses) {
+                            await window.appendStudentCardBackPage?.({ className, model: event.model ?? 'standar' });
+                            await yieldToBrowser(true);
                         }
 
 

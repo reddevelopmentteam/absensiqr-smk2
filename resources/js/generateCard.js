@@ -105,10 +105,6 @@ const BACK_KEY_SUFFIX = "-belakang";
 
 const isBackKey = (key) => typeof key === "string" && key.endsWith(BACK_KEY_SUFFIX);
 
-const baseOrientationOf = (key) => normalizeOrientation(
-    isBackKey(key) ? key.slice(0, -BACK_KEY_SUFFIX.length) : key
-);
-
 const backKeyOf = (orientation) => `${normalizeOrientation(orientation)}${BACK_KEY_SUFFIX}`;
 
 const getCardSize = (orientation = "horizontal") => {
@@ -563,6 +559,13 @@ const getPdfGrid = (doc, orientation = "horizontal") => {
         })
     };
 };
+
+// Kartu belakang dicerminkan secara horizontal karena kertas dibalik pada sisi
+// panjangnya: kolom kiri di halaman depan menjadi kolom kanan di halaman belakang.
+const mirrorPosition = ({ x, y }, { pageWidth, card }) => ({
+    x: pageWidth - x - card.width,
+    y
+});
 
 const addCardToPdf = async ({ pdf, canvas, orientation = "horizontal", position }) => {
     if (!pdf) throw new Error("PDF document is required.");
@@ -1047,37 +1050,48 @@ class TemplateLoader {
         }
     }
 
+    /** Apakah template belakang memuat QR, sehingga isinya berbeda untuk tiap murid. */
+    async backHasQr({ orientation = "horizontal", model = "standar" } = {}) {
+        const session = await this.getSession(backKeyOf(orientation), { model });
+
+        return Boolean(session.refs.qrImage);
+    }
+
     async renderBackCanvas({ orientation = "horizontal", model = "standar", murid = null, qrSvg = "" } = {}) {
         const backKey = backKeyOf(orientation);
-        const backQrSvg = qrSvg || await getQrSvg(murid);
-        const cacheKey = JSON.stringify({ back: backKey, model, qrSvg: backQrSvg ?? "" });
+        const session = await this.getSession(backKey, { model });
+        const backQrSvg = session.refs.qrImage ? (qrSvg || await getQrSvg(murid)) : "";
+        const cacheKey = JSON.stringify({ back: backKey, model, qrSvg: backQrSvg });
 
         if (canvasCache.has(cacheKey)) return canvasCache.get(cacheKey);
 
-        const session = await this.getSession(backKey, { model });
+        let qrSource = null;
 
-        await this.applyData(session, { murid, qrSvg: backQrSvg });
+        try {
+            qrSource = await this.applyData(session, { murid, qrSvg: backQrSvg });
 
+            session.renderContext ??= await createContext(session.card, {
+                autoDestruct: false,
+                font: false,
+                backgroundColor: CONFIG.PDF.backgroundColor,
+                scale: CONFIG.TEMPLATE.scale,
+                width: session.card.offsetWidth,
+                height: session.card.offsetHeight,
+                fetch: {
+                    requestInit: { mode: "cors", cache: "force-cache" },
+                    placeholderImage: CONFIG.TEMPLATE.transparentPixel
+                }
+            });
 
-        session.renderContext ??= await createContext(session.card, {
-            autoDestruct: false,
-            font: false,
-            backgroundColor: CONFIG.PDF.backgroundColor,
-            scale: CONFIG.TEMPLATE.scale,
-            width: session.card.offsetWidth,
-            height: session.card.offsetHeight,
-            fetch: {
-                requestInit: { mode: "cors", cache: "force-cache" },
-                placeholderImage: CONFIG.TEMPLATE.transparentPixel
-            }
-        });
+            const canvas = await domToCanvas(session.renderContext);
+            const roundedCanvas = roundCanvasCorners(canvas, session.cardRadiusPx ?? 0);
 
-        const canvas = await domToCanvas(session.renderContext);
-        const roundedCanvas = roundCanvasCorners(canvas, session.cardRadiusPx ?? 0);
+            cacheRenderedCanvas(cacheKey, roundedCanvas);
 
-        cacheRenderedCanvas(cacheKey, roundedCanvas);
-
-        return roundedCanvas;
+            return roundedCanvas;
+        } finally {
+            revokeObjectUrl(qrSource);
+        }
     }
 
     async preload(orientations = ["horizontal"], { model = "standar" } = {}) {
@@ -1127,7 +1141,9 @@ class PdfManager {
             pdf,
             orientation: normalizeOrientation(orientation),
             grid: getPdfGrid(pdf, orientation),
-            cursor: 0
+            cursor: 0,
+            // Isi tiap halaman depan, dipakai untuk menyusun halaman belakang.
+            frontPages: []
         };
     }
 
@@ -1152,7 +1168,7 @@ class PdfManager {
         return position;
     }
 
-    async addCard({ key = "default", canvas, orientation = "horizontal" }) {
+    async addCard({ key = "default", canvas, orientation = "horizontal", murid = null, qrSvg = "" }) {
         const normalizedOrientation = normalizeOrientation(orientation);
         const entry = this.resolveEntry(key, normalizedOrientation);
 
@@ -1163,43 +1179,52 @@ class PdfManager {
             entry.cursor = 0;
         }
 
+        const position = this.nextPosition(entry);
+
+        if (entry.cursor === 1) {
+            entry.frontPages.push({ orientation: normalizedOrientation, grid: entry.grid, slots: [] });
+        }
+
+        entry.frontPages.at(-1).slots.push({ position, murid, qrSvg });
+
         await addCardToPdf({
             pdf: entry.pdf,
             canvas,
             orientation: normalizedOrientation,
-            position: this.nextPosition(entry)
+            position
         });
     }
 
-    async addBackPage({ key = "default", canvas, orientation = "horizontal" }) {
-        if (!canvas) return;
+    /**
+     * Tambahkan satu halaman belakang yang posisinya pas dengan halaman depan.
+     * `images` berisi satu JPEG per slot, atau satu JPEG untuk semua slot.
+     */
+    addBackPage({ key = "default", page, images }) {
+        const entry = this.entries.get(key);
 
-        const baseOrientation = baseOrientationOf(orientation);
-        const entry = this.resolveEntry(key, baseOrientation);
-        const size = getCardSize(baseOrientation);
-        const pageWidth = entry.pdf.internal.pageSize.getWidth();
-        const pageHeight = entry.pdf.internal.pageSize.getHeight();
+        if (!entry) return;
+
+        const { grid, slots } = page;
 
         entry.pdf.addPage();
-        entry.grid = getPdfGrid(entry.pdf, entry.orientation);
-        entry.cursor = 0;
 
-        const jpegBytes = await canvasToJpegBytes(canvas);
+        slots.forEach(({ position }, index) => {
+            const { x, y } = mirrorPosition(position, grid);
 
-        if (!jpegBytes) throw new Error("Unable to create PDF image from back card canvas.");
+            entry.pdf.addImage(
+                images.length === 1 ? images[0] : images[index],
+                CONFIG.PDF.imageFormat,
+                x,
+                y,
+                grid.card.width,
+                grid.card.height,
+                undefined,
+                CONFIG.PDF.compression
+            );
+        });
 
-        entry.pdf.addImage(
-            jpegBytes,
-            CONFIG.PDF.imageFormat,
-            (pageWidth - size.width) / 2,
-            (pageHeight - size.height) / 2,
-            size.width,
-            size.height,
-            undefined,
-            CONFIG.PDF.compression
-        );
-
-        releaseRenderedCanvas(canvas);
+        // Kartu depan berikutnya (bila ada) harus mulai di halaman baru.
+        entry.cursor = entry.grid.positions.length;
     }
 
     export() {
@@ -1310,15 +1335,45 @@ const renderStudentCanvas = async ({ murid, qrSvg, orientation = "horizontal", m
     model
 });
 
-const appendBackPageBestEffort = async (manager, { key, orientation, model = "standar", murid = null, qrSvg = "" }) => {
+/**
+ * Tambahkan halaman belakang di akhir PDF sebuah kelas.
+ *
+ * Belakang tanpa QR sama untuk semua murid, jadi cukup satu lembar yang
+ * mengikuti halaman depan pertama (halaman terpenuh). Belakang ber-QR berbeda
+ * tiap murid, jadi setiap halaman depan punya pasangan halaman belakang.
+ */
+const appendBackPagesBestEffort = async (manager, { key, model = "standar" }) => {
     try {
-        const backCanvas = await templateLoader.renderBackCanvas({ orientation, model, murid, qrSvg });
+        const frontPages = manager.entries.get(key)?.frontPages ?? [];
 
-        await manager.addBackPage({
-            key,
-            canvas: backCanvas,
-            orientation
-        });
+        if (frontPages.length === 0) return;
+
+        const hasQr = await templateLoader.backHasQr({ orientation: frontPages[0].orientation, model });
+        const pages = hasQr ? frontPages : frontPages.slice(0, 1);
+
+        for (const page of pages) {
+            const sources = hasQr ? page.slots : page.slots.slice(0, 1);
+            const images = [];
+
+            for (const { murid, qrSvg } of sources) {
+                // eslint-disable-next-line no-await-in-loop -- satu iframe template dipakai bergantian
+                const canvas = await templateLoader.renderBackCanvas({
+                    orientation: page.orientation,
+                    model,
+                    murid,
+                    qrSvg
+                });
+
+                // eslint-disable-next-line no-await-in-loop
+                images.push(await canvasToJpegBytes(canvas));
+                releaseRenderedCanvas(canvas);
+
+                // eslint-disable-next-line no-await-in-loop
+                await yieldToBrowser();
+            }
+
+            manager.addBackPage({ key, page, images });
+        }
     } catch (error) {
         console.warn("Skipping card back page; front pages are unaffected.", error);
     }
@@ -1331,10 +1386,12 @@ const createSingleCardPdfBytes = async ({ canvas, orientation = "horizontal", mo
     await manager.addCard({
         key: "single",
         canvas,
-        orientation: normalizedOrientation
+        orientation: normalizedOrientation,
+        murid,
+        qrSvg
     });
 
-    await appendBackPageBestEffort(manager, { key: "single", orientation: normalizedOrientation, model, murid, qrSvg });
+    await appendBackPagesBestEffort(manager, { key: "single", model });
 
     return manager.export()[0]?.pdfBytes ?? null;
 };
@@ -1378,14 +1435,13 @@ const downloadGeneratedStudentCardPdf = async ({ murid, orientation = "horizonta
     await manager.addCard({
         key: murid?.rombel?.nama_lengkap ?? "Kelas",
         canvas,
-        orientation: normalizedOrientation
-    });
-    await appendBackPageBestEffort(manager, {
-        key: murid?.rombel?.nama_lengkap ?? "Kelas",
         orientation: normalizedOrientation,
-        model,
         murid,
         qrSvg
+    });
+    await appendBackPagesBestEffort(manager, {
+        key: murid?.rombel?.nama_lengkap ?? "Kelas",
+        model
     });
 
     const pdfBytes = manager.export()[0]?.pdfBytes;
@@ -1454,7 +1510,9 @@ const generateStudentCardsBatch = async ({
         await manager.addCard({
             key: groupKeyFor(murid),
             canvas,
-            orientation: normalizedOrientation
+            orientation: normalizedOrientation,
+            murid,
+            qrSvg
         });
 
         onProgress?.({ index, total: students.length, murid });
@@ -1470,10 +1528,8 @@ const generateStudentCardsBatch = async ({
     }
 
     for (const key of manager.entries.keys()) {
-        const orientationForKey = manager.entries.get(key)?.orientation ?? normalizedOrientation;
-
         // eslint-disable-next-line no-await-in-loop
-        await appendBackPageBestEffort(manager, { key, orientation: orientationForKey, model });
+        await appendBackPagesBestEffort(manager, { key, model });
     }
 
     return manager.exportAsync();
@@ -1538,41 +1594,36 @@ window.resetStudentCardPdf = () => {
  * @param {string} options.className
  * @param {HTMLCanvasElement} options.canvas
  * @param {"horizontal"|"vertical"} [options.orientation]
+ * @param {Object} [options.murid] Pemilik kartu, untuk QR di sisi belakang.
+ * @param {string} [options.qrSvg]
  * @returns {Promise<void>}
  */
-window.addStudentCardToPdf = async ({ className, canvas, orientation = "horizontal" } = {}) => {
+window.addStudentCardToPdf = async ({ className, canvas, orientation = "horizontal", murid = null, qrSvg = "" } = {}) => {
     if (!className || !canvas) return;
 
     await pdfManager.addCard({
         key: className,
         canvas,
-        orientation
+        orientation,
+        murid,
+        qrSvg
     });
 };
 
 /**
- * Render one back card and append it as the final page of a class PDF.
+ * Append the back page(s) of a class PDF, aligned with its front pages.
  *
  * @param {Object} options
  * @param {string} options.className
- * @param {"horizontal"|"vertical"} [options.orientation]
+ * @param {string} [options.model]
  * @returns {Promise<void>}
  */
-window.appendStudentCardBackPage = async ({ className, orientation = "horizontal", model = "standar", murid = null, qrSvg = "" } = {}) => {
+window.appendStudentCardBackPage = async ({ className, model = "standar" } = {}) => {
     if (!className) return;
 
-    try {
-        const backCanvas = await templateLoader.renderBackCanvas({ orientation, model, murid, qrSvg });
-
-        await pdfManager.addBackPage({
-            key: className,
-            canvas: backCanvas,
-            orientation
-        });
-    } catch (error) {
-        console.warn("Skipping card back page; front pages are unaffected.", error);
-    }
+    await appendBackPagesBestEffort(pdfManager, { key: className, model });
 };
+
 /**
  * Export accumulated student card PDFs.
  *
