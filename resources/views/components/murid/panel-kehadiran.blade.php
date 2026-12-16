@@ -66,5 +66,5 @@
     </div>
 
     <!-- peredup saat kartu berada di belakang -->
-    <div class="pointer-events-none absolute -inset-px rounded-[1.75rem] bg-blue-deep opacity-0" wire:ignore.self aria-hidden="true"></div>
+    <div class="pointer-events-none absolute -inset-px rounded-[1.75rem] bg-blue-deep opacity-0" aria-hidden="true"></div>
 </section>

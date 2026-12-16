@@ -68,6 +68,9 @@ export default () => ({
     },
 
     atur() {
+        // Lapisan sendiri hanya selama bergerak: gerakannya ringan, dan teks kembali tajam setelah berhenti.
+        const lapisan = this.posisi !== this.tujuan || this.geser?.aktif ? 'transform' : '';
+
         for (const el of this.daftar()) {
             const nomor = urut(el.dataset.nilai);
             const selisih = nomor - this.posisi;
@@ -80,6 +83,8 @@ export default () => ({
             kartu.style.transform = `translateX(${Math.sign(selisih) * x}%) scale(${antara([1, 0.86, 0.72, 0.6], jarak)})`;
             kartu.style.zIndex = 20 - Math.round(jarak * 4);
             kartu.style.opacity = batasi(3 - jarak, 0, 1);
+            kartu.style.contentVisibility = jarak < 3 ? '' : 'hidden'; // belum terlihat: isinya tidak perlu ditata
+            kartu.style.willChange = jarak < 3 ? lapisan : '';
             kartu.lastElementChild.style.opacity = antara([0, 0.45, 0.7, 0.7], jarak);
             titik.style.transform = `translateX(${selisih * 14}px) scale(${antara([1.25, 0.9, 0.65, 0.4], jarak)})`;
             titik.style.opacity = antara([1, 0.6, 0.45, 0.3], jarak);

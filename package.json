@@ -6,6 +6,7 @@
         "build": "vite build",
         "postbuild": "node scripts/validate-scanner-build.mjs",
         "dev": "vite",
+        "ikon:murid": "node scripts/ikon-murid.mjs",
         "prebuild": "node scripts/validate-scan-audio.mjs",
         "predev": "node scripts/validate-scan-audio.mjs",
         "test:scanner": "node --test --test-isolation=none tests/js/*.test.mjs"

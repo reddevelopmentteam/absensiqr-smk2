@@ -69,7 +69,7 @@
     }"
     @click="if ($event.target.closest('a[href]')) openside = false">
     <div class="sidebar-header flex items-center justify-start px-2 gap-4 pt-4">
-        <img src="{{ $siteLogo }}" class="sidebar-logo w-10 shrink-0" alt="">
+        <img src="{{ $siteLogo }}" @unless ($laci) loading="lazy" @endunless class="sidebar-logo w-10 shrink-0" alt="">
 
         <div class="sidebar-header-text sidebar-label min-w-0">
             <h1 class="text-start text-sm font-semibold uppercase text-white text-shadow-2xs truncate">

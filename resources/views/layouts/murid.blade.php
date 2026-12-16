@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 @php
     $siteSettings = $siteSettings ?? [];
-    $siteLogo = \App\Models\Setting::resolveAssetUrl($siteSettings['logo'] ?? null, asset('assets/img/logo_smkn_2.png'));
+    $siteLogo = \App\Models\Setting::resolveAssetUrl($siteSettings['logo'] ?? null, asset('assets/img/logo_smkn_2-96.png'));
     $siteName = $siteSettings['nama_website'] ?? config('app.name');
     $murid = auth('murid')->user()->murid;
     $menuMurid = \App\Support\MenuMurid::daftar();
@@ -17,8 +17,9 @@
 
         <title>{{ isset($title) ? "$title - $siteName" : $siteName }}</title>
         <link rel="shortcut icon" href="{{ $siteLogo }}" type="image/x-icon">
-        <link rel="preconnect" href="https://code.iconify.design" crossorigin>
-        <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+        <link rel="preload" href="{{ Vite::asset('resources/fonts/inter-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
+        {{-- Iconify dan data ikonnya jadi satu berkas, dibuat dengan `npm run ikon:murid`. --}}
+        <script src="{{ asset('assets/js/ikon-murid.js') }}?v={{ filemtime(public_path('assets/js/ikon-murid.js')) }}"></script>
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         {!! ToastMagic::styles() !!}
         @livewireStyles

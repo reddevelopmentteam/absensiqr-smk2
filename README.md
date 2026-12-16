@@ -44,7 +44,7 @@ menyajikan rekap, riwayat, surat izin, kartu pelajar, serta API untuk integrasi
 | Auth | Laravel Fortify + role/permission sendiri (lihat `app/Models/User.php`) |
 | API | Laravel Sanctum 4 (token + ability) |
 | Excel | `maatwebsite/excel` (import & export) |
-| Frontend | Tailwind CSS 4 + Vite 7, Alpine.js (bawaan Livewire), ikon dari CDN Iconify |
+| Frontend | Tailwind CSS 4 + Vite 7, Alpine.js (bawaan Livewire), ikon dari CDN Iconify (halaman murid: berkas lokal) |
 | JS lib | `echarts` (grafik), `jspdf` + `modern-screenshot` (kartu), `zxing-wasm` (QR), `fflate` |
 | Node | 20+ (development terakhir di Node 24) |
 | Database | MySQL/MariaDB (produksi), SQLite in-memory untuk test |
@@ -109,6 +109,7 @@ Catatan penting:
 | `composer dev` | Jalankan server + queue listener + Vite sekaligus |
 | `npm run dev` / `npm run build` | Aset development / produksi |
 | `php artisan test` | Semua test PHP (lihat bagian Testing) |
+| `npm run ikon:murid` | Perbarui ikon halaman murid (`public/assets/js/ikon-murid.js`) setelah menambah ikon |
 | `npm run test:scanner` | Test JS scanner (`tests/js/*.test.mjs`) |
 | `./vendor/bin/pint` | Format PHP (Laravel Pint) |
 | `php artisan migrate:fresh --seed` | Reset database + data awal |
