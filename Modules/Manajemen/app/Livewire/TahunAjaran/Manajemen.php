@@ -7,6 +7,7 @@ use App\Models\Murid\Murid;
 use App\Models\Murid\Rombel\Rombel;
 use App\Models\Murid\Rombel\Tingkat;
 use App\Models\Setting;
+use App\Services\Murid\StatusMuridService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -47,16 +48,6 @@ class Manajemen extends Component
             'XI' => 2,
             'XII' => 3,
             default => 99,
-        };
-    }
-
-    private function getNextTingkat(?string $nama): ?string
-    {
-        return match (strtoupper(trim((string) $nama))) {
-            'X'   => 'XI',
-            'XI'  => 'XII',
-            'XII' => 'XIII',
-            default => null,
         };
     }
 
@@ -110,19 +101,45 @@ class Manajemen extends Component
         return $hasStatusColumn ??= Schema::hasColumn('murid', 'status');
     }
 
+    /**
+     * Kenaikan ke tahun ajaran yang sama tidak boleh dua kali: murid akan naik dua tingkat.
+     * Batas 10 bulan menjaga agar proses di bulan Juli tidak menahan proses Juni tahun depannya.
+     */
+    private function sudahDiproses(string $tahunTujuan): bool
+    {
+        Setting::firstOrCreate(['key' => 'tahun_ajaran_aktif'], ['value' => '']);
+
+        // Baris dikunci sampai transaksi selesai, jadi klik ganda menunggu lalu ditolak.
+        $setting = Setting::query()
+            ->whereIn('key', ['tahun_ajaran_aktif', 'tahun_ajaran_terakhir_diproses'])
+            ->lockForUpdate()
+            ->pluck('value', 'key');
+
+        $terakhir = $setting['tahun_ajaran_terakhir_diproses'] ?? null;
+
+        return $setting['tahun_ajaran_aktif'] === $tahunTujuan
+            && $terakhir
+            && Carbon::parse($terakhir)->gt(now()->subMonths(10));
+    }
+
     #[On('proses-kenaikan-kelas')]
-    public function prosesKenaikanKelas(): void
+    public function prosesKenaikanKelas(StatusMuridService $aturan): void
     {
         $currentStart = $this->getAcademicYearStart();
         $nextStart = $currentStart + 1;
 
-        $result = DB::transaction(function () use ($nextStart) {
+        $result = DB::transaction(function () use ($nextStart, $aturan) {
+            if ($this->sudahDiproses($this->formatAcademicYear($nextStart))) {
+                return null;
+            }
+
+            $totalAktif = Murid::query()->aktif()->count();
+
             $rombels = Rombel::query()
                 ->with([
                     'tingkat',
                     'jurusan',
                     'indeks',
-                    'murid' => fn ($query) => $query->aktif(),
                 ])
                 ->get()
                 ->sortByDesc(fn ($rombel) => $this->getTingkatOrder($rombel->tingkat?->nama ?? ''))
@@ -132,10 +149,10 @@ class Manajemen extends Component
             $graduatedCount = 0;
 
             foreach ($rombels as $rombel) {
-                $nextTingkat = $this->getNextTingkat($rombel->tingkat?->nama ?? '');
-                $activeStudentCount = $rombel->murid->count();
+                $tingkat = $aturan->tingkat($rombel);
+                $nextTingkat = $aturan->tingkatBerikutnya($tingkat);
 
-                if (!$nextTingkat) {
+                if ($aturan->bolehLulus($tingkat)) {
                     $graduatePayload = [
                         'rombel_id' => null,
                     ];
@@ -144,12 +161,16 @@ class Manajemen extends Component
                         $graduatePayload['status'] = 'lulus';
                     }
 
-                    Murid::query()
+                    $graduatedCount += Murid::query()
                         ->aktif()
                         ->where('rombel_id', $rombel->id)
                         ->update($graduatePayload);
 
-                    $graduatedCount += $activeStudentCount;
+                    continue;
+                }
+
+                // Tingkat kosong atau tidak dikenal: jangan dinaikkan, apalagi diluluskan.
+                if (!$nextTingkat) {
                     continue;
                 }
 
@@ -187,14 +208,12 @@ class Manajemen extends Component
                     ]);
                 }
 
-                Murid::query()
+                $promotedCount += Murid::query()
                     ->aktif()
                     ->where('rombel_id', $rombel->id)
                     ->update([
                         'rombel_id' => $targetRombel->id,
                     ]);
-
-                $promotedCount += $activeStudentCount;
             }
 
             Setting::updateOrCreate(
@@ -218,12 +237,23 @@ class Manajemen extends Component
             return [
                 $promotedCount,
                 $graduatedCount,
+                $totalAktif - $promotedCount - $graduatedCount,
             ];
         });
+
+        if (!$result) {
+            ToastMagic::warning(
+                'Kenaikan kelas ditolak',
+                'Kenaikan ke tahun ajaran ' . $this->formatAcademicYear($nextStart) . ' sudah pernah diproses.'
+            );
+
+            return;
+        }
 
         ToastMagic::success(
             'Kenaikan kelas selesai',
             'Berhasil dipromosikan: ' . $result[0] . ' murid. Lulus: ' . $result[1] . ' murid.'
+                . ($result[2] ? ' Dilewati: ' . $result[2] . ' murid karena kelas atau tingkatnya belum benar.' : '')
         );
 
         $this->refreshSummary();

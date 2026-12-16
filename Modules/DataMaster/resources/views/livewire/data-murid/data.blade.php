@@ -332,6 +332,12 @@
                                             {{ $murid->email }}
                                         </p>
 
+                                        @if ($murid->status !== 'aktif')
+                                        <span class="mt-1 inline-flex rounded-full bg-rose-100 px-3 py-1 text-[11px] font-semibold text-rose-600">
+                                            Tidak Aktif
+                                        </span>
+                                        @endif
+
                                     </div>
 
                                 </div>
@@ -444,6 +450,7 @@
                                     </a>
 
                                     {{-- qr --}}
+                                    @if ($murid->status === 'aktif')
                                     <button @click="$dispatch('open-download-modal', { id: {{ $murid->id }} })"
                                         class="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-main text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-blue-deep-solid">
 
@@ -451,6 +458,7 @@
                                         </iconify-icon>
 
                                     </button>
+                                    @endif
 
                                     {{-- delete --}}
                                     <button @click="$dispatch('open-delete-murid', { id: {{ $murid->id }} })"
@@ -522,6 +530,12 @@
                                     class="inline-flex rounded-full bg-blue-100 px-3 py-1 text-[11px] font-semibold text-blue-600">
                                     {{ $murid->rombel?->nama_lengkap ?? '-' }}
                                 </span>
+
+                                @if ($murid->status !== 'aktif')
+                                <span class="inline-flex rounded-full bg-rose-100 px-3 py-1 text-[11px] font-semibold text-rose-600">
+                                    Tidak Aktif
+                                </span>
+                                @endif
 
                             </div>
 
@@ -739,6 +753,7 @@
                             </a>
 
                             {{-- QR --}}
+                            @if ($murid->status === 'aktif')
                             <button type="button"
                                 @click="$dispatch('open-download-modal', { id: {{ $murid->id }} })"
                                 class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-main text-white transition hover:bg-blue-deep-solid">
@@ -747,6 +762,7 @@
                                 </iconify-icon>
 
                             </button>
+                            @endif
 
                             {{-- delete --}}
                             <button type="button"

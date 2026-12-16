@@ -43,7 +43,7 @@ class CekMuridTest extends TestCase
         $halaman = $this->get('/CEK/'.$murid->kode_cek)
             ->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
-            ->assertSee(['Murid aktif', 'Budi Contoh', 'XI RPL A', '009****567', '/storage/foto.jpg'])
+            ->assertSee(['Murid aktif', 'Budi Contoh', 'Tingkat', 'XI RPL A', '009****567', '/storage/foto.jpg'])
             ->assertDontSee([$murid->uuid, '0091234567', '4455', 'Martapura', '2009-01-17', 'Januari 2009', 'Rahasia', '0812345']);
 
         $this->assertStringContainsString('no-store', $halaman->headers->get('Cache-Control'));
@@ -53,8 +53,8 @@ class CekMuridTest extends TestCase
 
     public function test_murid_tidak_aktif_hanya_menampilkan_nama(): void
     {
-        $lulus = $this->murid(['status' => 'lulus', 'image_path' => '/storage/foto.jpg']);
-        $pindah = $this->murid(['nama' => 'Sari', 'nipd' => '2', 'nisn' => '0092222222', 'status' => 'pindah']);
+        $lulus = $this->murid(['status' => 'lulus', 'rombel_id' => null, 'image_path' => '/storage/foto.jpg']);
+        $pindah = $this->murid(['nama' => 'Sari', 'nipd' => '2', 'nisn' => '0092222222', 'status' => 'nonaktif', 'rombel_id' => null]);
         $dihapus = $this->murid(['nama' => 'Tono', 'nipd' => '3', 'nisn' => '0093333333']);
         $dihapus->delete();
 
@@ -62,6 +62,40 @@ class CekMuridTest extends TestCase
         $this->get('/CEK/'.$lulus->kode_cek)->assertOk()->assertSee(['Tidak aktif, sudah lulus', 'Budi Contoh'])->assertDontSee($rahasia);
         $this->get('/CEK/'.$pindah->kode_cek)->assertOk()->assertSee(['Tidak aktif', 'Sari'])->assertDontSee([...$rahasia, 'lulus']);
         $this->get('/CEK/'.$dihapus->kode_cek)->assertOk()->assertSee(['Tidak aktif', 'Tono'])->assertDontSee($rahasia);
+    }
+
+    public function test_status_dicek_bersama_kelas_dan_tingkat(): void
+    {
+        $murid = $this->murid(['image_path' => '/storage/foto.jpg']);
+        $rombel = fn (?string $tingkat) => $tingkat ? Rombel::create([
+            'tahun_masuk' => '2026',
+            'tingkat_id' => Tingkat::firstOrCreate(['nama' => $tingkat])->id,
+            'jurusan_id' => Jurusan::first()->id,
+        ]) : null;
+
+        foreach ([
+            ['aktif', 'X', 'Murid aktif'],
+            ['aktif', 'XII', 'Murid aktif'],
+            ['aktif', null, 'Belum bisa dipastikan'],
+            ['aktif', 'Persiapan', 'Belum bisa dipastikan'],
+            ['lulus', 'XII', 'Tidak aktif, sudah lulus'],
+            ['lulus', 'X', 'Belum bisa dipastikan'],
+            ['nonaktif', 'XI', 'Belum bisa dipastikan'],
+            ['nonaktif', null, 'Tidak aktif'],
+        ] as [$status, $tingkat, $judul]) {
+            $murid->update(['status' => $status, 'rombel_id' => $rombel($tingkat)?->id]);
+
+            $halaman = $this->get('/CEK/'.$murid->kode_cek)->assertOk()->assertSee(">{$judul}</h1>", false)->assertSee('Budi Contoh');
+
+            if ($judul !== 'Murid aktif') {
+                $halaman->assertDontSee(['/storage/foto.jpg', '009****', 'RPL']);
+            }
+        }
+
+        $dihapus = $rombel('XI');
+        $murid->update(['status' => 'aktif', 'rombel_id' => $dihapus->id]);
+        $dihapus->delete();
+        $this->get('/CEK/'.$murid->kode_cek)->assertSee('Belum bisa dipastikan');
     }
 
     public function test_kode_salah_dan_uuid_tidak_dikenal(): void

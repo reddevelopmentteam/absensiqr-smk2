@@ -205,6 +205,83 @@
                         @enderror
                     </div>
 
+                    <!-- Status -->
+                    <div
+                        x-data="{
+                            open: false,
+                            selected: $wire.entangle('status'),
+                            options: @js($listStatus),
+
+                            select(value) {
+                                this.selected = value
+                                this.open = false
+                            }
+                        }"
+                        class="relative">
+
+                        <label id="label-status" class="{{ $labelClass }}">
+                            Status Murid
+                        </label>
+
+                        <button
+                            type="button"
+                            @click="open = !open"
+                            @keydown.escape="open = false"
+                            aria-haspopup="true"
+                            :aria-expanded="open"
+                            aria-labelledby="label-status nilai-status"
+                            class="flex w-full cursor-pointer items-center justify-between rounded-2xl border border-gray-300 bg-gray-50 px-4 py-3 text-sm transition hover:border-blue-main hover:bg-white">
+
+                            <span id="nilai-status" x-text="options[selected] ?? 'Pilih status'" class="text-gray-700"></span>
+
+                            <iconify-icon
+                                icon="lineicons:chevron-up"
+                                width="20"
+                                height="20"
+                                class="text-gray-400 transition-transform"
+                                :class="{ 'rotate-180': open }">
+                            </iconify-icon>
+
+                        </button>
+
+                        <div
+                            x-show="open"
+                            x-transition
+                            @click.outside="open = false"
+                            style="display:none"
+                            class="absolute z-50 mt-2 w-full overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl">
+
+                            @foreach ($listStatus as $value => $label)
+                            <button
+                                type="button"
+                                @click="select('{{ $value }}')"
+                                class="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition hover:bg-blue-main hover:text-white">
+
+                                <span>{{ $label }}</span>
+
+                                <iconify-icon
+                                    x-show="selected === '{{ $value }}'"
+                                    icon="lineicons:check"
+                                    width="18"
+                                    height="18">
+                                </iconify-icon>
+
+                            </button>
+                            @endforeach
+
+                        </div>
+
+                        <p class="mt-2 text-xs text-gray-500">
+                            Murid yang tidak aktif tidak bisa absen atau login, dan tidak muncul di laporan.
+                            Murid yang masih punya kelas tidak bisa dibuat tidak aktif. Jika pindah atau keluar,
+                            gunakan tombol Hapus di data murid.
+                        </p>
+
+                        @error('status')
+                        <p class="{{ $errorClass }}">{{ $message }}</p>
+                        @enderror
+                    </div>
+
                     <!-- Jenis Kelamin -->
                     <div
                         x-data="{

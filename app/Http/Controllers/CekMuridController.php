@@ -2,17 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\StudentStatus;
 use App\Models\Murid\Murid;
+use App\Services\Murid\StatusMuridService;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 
 /** Halaman publik dari QR di belakang kartu pelajar: apakah murid ini masih aktif? */
 class CekMuridController extends Controller
 {
+    public function __construct(private StatusMuridService $aturan) {}
+
     public function __invoke(string $kode): Response
     {
-        $murid = Murid::withTrashed()->with('rombel')->where('kode_cek', Str::upper($kode))->first();
+        $murid = Murid::withTrashed()->with('rombel.tingkat')->where('kode_cek', Str::upper($kode))->first();
 
         return response()
             ->view('cek-murid', ['hasil' => $this->hasil($murid)], $murid ? 200 : 404)
@@ -34,17 +36,17 @@ class CekMuridController extends Controller
             return ['keadaan' => 'tidak-dikenal'];
         }
 
-        if ($murid->trashed() || $murid->status !== StudentStatus::Aktif->value) {
-            return [
-                'keadaan' => ! $murid->trashed() && $murid->status === 'lulus' ? 'lulus' : 'tidak-aktif',
-                'nama' => $murid->nama,
-            ];
+        $keadaan = $this->aturan->keadaan($murid);
+
+        if ($keadaan !== 'aktif') {
+            return ['keadaan' => $keadaan, 'nama' => $murid->nama];
         }
 
         return [
-            'keadaan' => 'aktif',
+            'keadaan' => $keadaan,
             'nama' => $murid->nama,
-            'kelas' => $murid->rombel?->nama_lengkap ?: 'Belum ada kelas',
+            'kelas' => $murid->rombel->nama_lengkap,
+            'tingkat' => $this->aturan->tingkat($murid->rombel),
             'nisn' => $this->samarkan((string) $murid->nisn),
             'foto' => $murid->image_path,
         ];

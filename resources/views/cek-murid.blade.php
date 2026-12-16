@@ -12,6 +12,7 @@
         'aktif' => ['Murid aktif', 'Pemilik kartu ini terdaftar sebagai murid SMKN 2 Banjarmasin.', 'bg-emerald-700', $centang],
         'lulus' => ['Tidak aktif, sudah lulus', 'Pemilik kartu ini sudah lulus dari SMKN 2 Banjarmasin.', 'bg-gray-600', $silang],
         'tidak-aktif' => ['Tidak aktif', 'Pemilik kartu ini bukan lagi murid aktif SMKN 2 Banjarmasin.', 'bg-rose-700', $silang],
+        'belum-pasti' => ['Belum bisa dipastikan', 'Data kelas pemilik kartu ini belum lengkap. Silakan hubungi SMKN 2 Banjarmasin untuk memastikan.', 'bg-amber-700', $tanya],
         'tidak-dikenal' => ['Kartu tidak dikenal', 'Kode ini tidak ada di data sekolah. Coba pindai ulang QR di belakang kartu.', 'bg-gray-600', $tanya],
     ][$hasil['keadaan']];
 @endphp
@@ -59,6 +60,10 @@
 
                 @if ($hasil['keadaan'] === 'aktif')
                     <dl class="mt-4 divide-y divide-gray-200 rounded-2xl bg-blue-50 px-4 text-sm">
+                        <div class="flex justify-between gap-4 py-3">
+                            <dt class="text-gray-600">Tingkat</dt>
+                            <dd class="text-right font-semibold">{{ $hasil['tingkat'] }}</dd>
+                        </div>
                         <div class="flex justify-between gap-4 py-3">
                             <dt class="text-gray-600">Kelas</dt>
                             <dd class="text-right font-semibold">{{ $hasil['kelas'] }}</dd>

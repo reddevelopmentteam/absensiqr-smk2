@@ -2,6 +2,7 @@
 
 namespace Modules\DataMaster\Livewire\DataMurid;
 
+use App\Enums\StudentStatus;
 use App\Helpers\DownloadFile;
 use App\Helpers\QRCodeHelper;
 use App\Models\Guru\Guru;
@@ -132,7 +133,8 @@ class Index extends Component
     private function getMurid()
     {
         return Murid::query()
-            ->aktif()
+            // Murid tidak aktif tetap tampil supaya bisa diaktifkan lagi lewat halaman edit.
+            ->where('status', '!=', StudentStatus::Lulus->value)
             ->with([
                 'rombel:id,tingkat_id,jurusan_id,indeks_id',
             ])

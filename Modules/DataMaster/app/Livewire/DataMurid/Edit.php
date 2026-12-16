@@ -2,10 +2,13 @@
 
 namespace Modules\DataMaster\Livewire\DataMurid;
 
+use App\Enums\StudentStatus;
 use App\Helpers\ToastMagic;
 use App\Helpers\ValidateMagic;
 use App\Models\Murid\Murid;
 use App\Models\Murid\Rombel\Rombel;
+use App\Services\Murid\StatusMuridService;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 class Edit extends Component
@@ -33,11 +36,13 @@ class Edit extends Component
 
     public ?int $rombel_id = null;
 
+    public string $status = "";
+
     public $rombel = [];
 
     public function mount($muriduuid): void
     {
-        $this->murid = Murid::query()->aktif()->where('uuid', $muriduuid)->firstOrFail();
+        $this->murid = Murid::query()->where('uuid', $muriduuid)->firstOrFail();
 
         $this->rombel = Rombel::query()
             ->with(["tingkat", "jurusan", "indeks"])
@@ -66,7 +71,23 @@ class Edit extends Component
             "nama_wali" => $this->murid->nama_wali,
 
             "rombel_id" => $this->murid->rombel_id,
+            "status" => (StudentStatus::tryFrom((string) $this->murid->status) ?? StudentStatus::Nonaktif)->value,
         ]);
+    }
+
+    /**
+     * Lulus hanya ditawarkan bila murid memang sudah lulus, supaya statusnya tidak
+     * berubah saat data lain disimpan. Meluluskan murid lewat kenaikan tahun ajaran.
+     *
+     * @return array<string, string>
+     */
+    private function statusOptions(): array
+    {
+        return collect(StudentStatus::cases())
+            ->reject(fn (StudentStatus $status) => $status === StudentStatus::Lulus
+                && $this->murid->status !== StudentStatus::Lulus->value)
+            ->mapWithKeys(fn (StudentStatus $status) => [$status->value => $status->label()])
+            ->all();
     }
 
     public function update()
@@ -97,6 +118,7 @@ class Edit extends Component
                 "nama_wali" => "nullable",
 
                 "rombel_id" => "nullable|exists:rombel,id",
+                "status" => ["required", Rule::in(array_keys($this->statusOptions()))],
             ],
             [
                 "nama.required" => "Nama wajib diisi.",
@@ -119,10 +141,25 @@ class Edit extends Component
                 "email.unique" => "Email sudah digunakan.",
 
                 "rombel_id.exists" => "Rombel yang dipilih tidak valid.",
+
+                "status.required" => "Status murid wajib dipilih.",
+                "status.in" => "Status murid tidak valid.",
             ],
         );
 
         if (!$validate) {
+            return;
+        }
+
+        $ditolak = app(StatusMuridService::class)
+            ->alasanDitolak($this->murid, StudentStatus::from($this->status), $this->rombel_id);
+
+        if ($ditolak) {
+            foreach ($ditolak as $kolom => $pesan) {
+                $this->addError($kolom, $pesan);
+                ToastMagic::warning($pesan);
+            }
+
             return;
         }
 
@@ -148,6 +185,7 @@ class Edit extends Component
             "nama_wali" => $this->nama_wali,
 
             "rombel_id" => $this->rombel_id,
+            "status" => $this->status,
         ]);
 
         ToastMagic::success("Data murid berhasil diperbarui.");
@@ -155,6 +193,8 @@ class Edit extends Component
 
     public function render()
     {
-        return view("datamaster::livewire.data-murid.edit");
+        return view("datamaster::livewire.data-murid.edit", [
+            "listStatus" => $this->statusOptions(),
+        ]);
     }
 }
